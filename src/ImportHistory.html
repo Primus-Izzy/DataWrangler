@@ -3,114 +3,125 @@
 <head>
     <base target="_top">
     <meta charset="utf-8">
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Google Sans', sans-serif;
-            font-size: 14px;
-            line-height: 1.5;
-            color: #202124;
-            background-color: #ffffff;
-            padding: 16px;
-        }
-        .toolbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-        .toolbar h2 { font-size: 16px; font-weight: 500; color: #1a73e8; }
-        .btn {
-            padding: 8px 16px;
-            border: none;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-family: inherit;
-            transition: all 0.2s;
-        }
-        .btn-secondary { background-color: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; }
-        .btn-secondary:hover { background-color: #e8f0fe; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th {
-            text-align: left;
-            padding: 8px;
-            background-color: #f8f9fa;
-            border-bottom: 1px solid #e8eaed;
-            color: #3c4043;
-            font-weight: 500;
-            position: sticky;
-            top: 0;
-        }
-        td { padding: 8px; border-bottom: 1px solid #e8eaed; vertical-align: top; }
-        .status-ok { color: #137333; font-weight: 500; }
-        .status-fail { color: #d93025; font-weight: 500; }
-        .loading { text-align: center; padding: 20px; color: #5f6368; }
-        .empty-note { text-align: center; color: #5f6368; padding: 24px; }
-        .error { background-color: #fce8e6; color: #d93025; padding: 8px 12px; border-radius: 4px; font-size: 12px; margin-bottom: 12px; }
-        .table-wrap { max-height: 320px; overflow-y: auto; border: 1px solid #e8eaed; border-radius: 8px; }
-        .footer { display: flex; justify-content: flex-end; margin-top: 12px; }
-        .material-icons { font-size: 18px; }
-    </style>
+    <title>Import History</title>
+    <?!= include('Styles'); ?>
 </head>
 <body>
-    <div class="toolbar">
-        <h2><i class="material-icons" style="vertical-align: middle; margin-right: 6px;">history</i>Import History</h2>
-        <button class="btn btn-secondary" onclick="loadHistory()">
-            <i class="material-icons">refresh</i> Refresh
-        </button>
-    </div>
-
-    <div id="history-container"><div class="loading">Loading import history...</div></div>
-
-    <div class="footer">
-        <button class="btn btn-secondary" onclick="google.script.host.close()">Close</button>
+    <div class="container dialog">
+        <div class="dialog-toolbar">
+            <div class="muted" id="summary">Loading the import history...</div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary btn-small" onclick="loadHistory()"><i class="material-icons">refresh</i>Refresh</button>
+                <button class="btn btn-danger btn-small" onclick="askClear()">Clear History</button>
+            </div>
+        </div>
+        <div id="confirm-clear" class="confirm-box hidden">
+            Delete every history entry of this spreadsheet? Imported data is not changed.
+            <button class="btn btn-danger btn-small" onclick="clearHistory()">Delete All Entries</button>
+            <button class="btn btn-secondary btn-small" onclick="cancelClear()">Cancel</button>
+        </div>
+        <div id="status-message" role="status" aria-live="polite"></div>
+        <div id="history" class="scroll-area">
+            <div class="loading">Loading the import history...</div>
+        </div>
+        <div class="dialog-footer">
+            <button class="btn btn-secondary" onclick="closeDialog()">Close</button>
+        </div>
     </div>
 
     <script>
-        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        const TRIGGER_LABELS = { manual: 'Import', quick: 'Quick import', scheduled: 'Scheduled run' };
+
+        function el(id) {
+            return document.getElementById(id);
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function closeDialog() {
+            google.script.host.close();
+        }
 
         function loadHistory() {
-            document.getElementById('history-container').innerHTML = '<div class="loading">Loading import history...</div>';
             google.script.run
                 .withSuccessHandler(renderHistory)
-                .withFailureHandler(onError)
+                .withFailureHandler(onServerError)
                 .getImportHistory();
         }
 
-        function renderHistory(logs) {
-            const container = document.getElementById('history-container');
-            if (!logs || logs.length === 0) {
-                container.innerHTML = '<p class="empty-note">No imports recorded yet. Run an import from the Import Wizard to see it here.</p>';
+        function renderHistory(result) {
+            if (!result || !result.success) {
+                showMessage((result && result.error) || 'The history could not be loaded.', 'error');
                 return;
             }
-            const rows = logs.map(function(log) {
-                const errorCount = (log.errors && log.errors.length) || 0;
-                return '<tr>' +
-                    '<td>' + escapeHtml(log.timestamp ? new Date(log.timestamp).toLocaleString() : '-') + '</td>' +
-                    '<td>' + escapeHtml(log.jobName || 'Manual Import') + '</td>' +
-                    '<td>' + escapeHtml((log.dataType || 'auto').toUpperCase()) + '</td>' +
-                    '<td>' + escapeHtml(log.sheetName || '-') + '</td>' +
-                    '<td class="' + (log.success ? 'status-ok' : 'status-fail') + '">' + (log.success ? 'Success' : 'Failed') + '</td>' +
-                    '<td>' + escapeHtml(log.rowsImported || 0) + (errorCount > 0 ? ' (' + escapeHtml(errorCount) + ' warnings)' : '') + '</td>' +
+            const entries = result.entries;
+            el('summary').textContent = entries.length ?
+                entries.length + ' recent import' + (entries.length === 1 ? '' : 's') + ', newest first (the last 50 are kept). Times use the spreadsheet time zone (' + result.timeZone + ').' :
+                'Times use the spreadsheet time zone (' + result.timeZone + ').';
+            if (!entries.length) {
+                el('history').innerHTML = '<div class="empty-state"><i class="material-icons">history</i>No imports yet.<br>Imports from the Import Wizard, Quick Import and saved jobs appear here.</div>';
+                return;
+            }
+            el('history').innerHTML = '<table class="list-table"><thead><tr><th>When</th><th>Import</th><th>Result</th><th>Rows</th><th>Sheet</th></tr></thead><tbody>' +
+                entries.map(entryHtml).join('') + '</tbody></table>';
+        }
+
+        function entryHtml(entry) {
+            const what = (TRIGGER_LABELS[entry.trigger] || 'Import') + (entry.jobName ? ': ' + entry.jobName : '');
+            const badge = entry.success ? '<span class="badge badge-success">Success</span>' : '<span class="badge badge-error">Failed</span>';
+            const rows = entry.success ? entry.rowsImported + (entry.skippedRows ? ' (' + entry.skippedRows + ' skipped)' : '') : '-';
+            const details = (entry.errors || []).length ?
+                '<div class="muted" style="margin-top: 4px;">' + entry.errors.map(escapeHtml).join('<br>') +
+                (entry.errorCount > entry.errors.length ? '<br>... and ' + escapeHtml(entry.errorCount - entry.errors.length) + ' more' : '') + '</div>' : '';
+            return '<tr>' +
+                '<td style="white-space: nowrap;">' + escapeHtml(entry.timeText) + '</td>' +
+                '<td><strong>' + escapeHtml(what) + '</strong><div class="muted">' + escapeHtml(entry.sourceLabel) + '</div></td>' +
+                '<td>' + badge + '<div class="muted" style="margin-top: 4px;">' + escapeHtml(entry.message) + '</div>' + details + '</td>' +
+                '<td>' + escapeHtml(rows) + '</td>' +
+                '<td>' + escapeHtml(entry.sheetName) + (entry.range ? '<div class="muted">' + escapeHtml(entry.range) + '</div>' : '') + '</td>' +
                 '</tr>';
-            }).join('');
-            container.innerHTML = '<div class="table-wrap"><table>' +
-                '<thead><tr><th>Time</th><th>Job</th><th>Type</th><th>Sheet</th><th>Status</th><th>Rows</th></tr></thead>' +
-                '<tbody>' + rows + '</tbody></table></div>';
         }
 
-        function onError(error) {
-            document.getElementById('history-container').innerHTML = '<div class="error">Failed to load history: ' + escapeHtml(String(error)) + '</div>';
+        function askClear() {
+            el('confirm-clear').classList.remove('hidden');
         }
 
-        document.addEventListener('DOMContentLoaded', loadHistory);
+        function cancelClear() {
+            el('confirm-clear').classList.add('hidden');
+        }
+
+        function clearHistory() {
+            el('confirm-clear').classList.add('hidden');
+            google.script.run
+                .withSuccessHandler(result => {
+                    if (!result || !result.success) {
+                        showMessage((result && result.error) || 'The history could not be cleared.', 'error');
+                        return;
+                    }
+                    showMessage(result.message, 'success');
+                    loadHistory();
+                })
+                .withFailureHandler(onServerError)
+                .clearImportHistory();
+        }
+
+        function showMessage(message, type) {
+            const cssClass = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            el('status-message').innerHTML = '<div class="' + cssClass + '">' + escapeHtml(message) + '</div>';
+        }
+
+        function onServerError(error) {
+            showMessage((error && error.message) || String(error), 'error');
+        }
+
+        loadHistory();
     </script>
 </body>
 </html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <title>Quick Import</title>
+    <?!= include('Styles'); ?>
+</head>
+<body data-format="<?= format ?>">
+    <div class="container dialog">
+        <div class="form-group">
+            <label class="form-label" for="file-field">Choose a <?= format === 'json' ? 'JSON' : 'CSV' ?> file:</label>
+            <input type="file" class="form-input" id="file-field" accept="<?= format === 'json' ? '.json,application/json,.txt' : '.csv,.tsv,.txt,text/csv,text/plain' ?>" onchange="readSelectedFile(this)">
+            <div class="form-hint" id="file-info">Files up to 10 MB.</div>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="data-input">Or paste the data:</label>
+            <textarea class="form-textarea" id="data-input" style="min-height: 110px;" oninput="clearSelectedFile()"
+                placeholder="<?= format === 'json' ? '[{&quot;name&quot;: &quot;Ann&quot;, &quot;age&quot;: 31}]' : 'name,age&#10;Ann,31' ?>"></textarea>
+        </div>
+        <div class="info">
+            The data goes into a new sheet. Column types are detected automatically and values that do not match are kept as they are.
+            Use the Import Wizard to choose columns, types and the destination, or to save a job.
+        </div>
+        <div id="status-message" role="status" aria-live="polite"></div>
+        <div id="result" class="hidden">
+            <div class="success" id="result-message"></div>
+            <div id="result-errors" class="warning-list hidden"></div>
+        </div>
+        <div class="dialog-footer">
+            <button class="btn btn-secondary" onclick="closeDialog()">Close</button>
+            <button class="btn btn-success" id="import-btn" onclick="startQuickImport()">
+                <i class="material-icons">file_download</i>
+                Import to New Sheet
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const MAX_FILE_BYTES = 10 * 1024 * 1024;
+        const FORMAT = document.body.dataset.format === 'json' ? 'json' : 'csv';
+        let selectedFile = { name: '', text: '' };
+
+        function el(id) {
+            return document.getElementById(id);
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function closeDialog() {
+            google.script.host.close();
+        }
+
+        function readSelectedFile(input) {
+            const file = input.files && input.files[0];
+            selectedFile = { name: '', text: '' };
+            if (!file) return;
+            if (file.size > MAX_FILE_BYTES) {
+                input.value = '';
+                showMessage('This file is larger than 10 MB. Split it into smaller files or use the Import Wizard with a URL.', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                selectedFile = { name: file.name, text: String(reader.result || '') };
+                el('data-input').value = '';
+                el('file-info').textContent = file.name + ' is ready to import.';
+            };
+            reader.onerror = () => showMessage('The file could not be read. Choose it again.', 'error');
+            reader.readAsText(file);
+        }
+
+        function clearSelectedFile() {
+            if (!selectedFile.name) return;
+            selectedFile = { name: '', text: '' };
+            el('file-field').value = '';
+            el('file-info').textContent = 'Files up to 10 MB.';
+        }
+
+        function startQuickImport() {
+            const pasted = el('data-input').value;
+            const rawData = selectedFile.name ? selectedFile.text : pasted;
+            if (!rawData.trim()) {
+                showMessage(selectedFile.name ? 'The file is empty.' : 'Choose a file or paste the data first.', 'error');
+                return;
+            }
+            el('import-btn').disabled = true;
+            el('result').classList.add('hidden');
+            showMessage('Importing...', 'info');
+            google.script.run
+                .withSuccessHandler(onImported)
+                .withFailureHandler(onServerError)
+                .quickImport({ dataType: FORMAT, rawData: rawData, fileName: selectedFile.name });
+        }
+
+        function onImported(result) {
+            el('import-btn').disabled = false;
+            if (!result || !result.success) {
+                showMessage((result && result.error) || 'The import failed.', 'error');
+                return;
+            }
+            el('status-message').innerHTML = '';
+            el('result-message').textContent = result.message;
+            const problems = el('result-errors');
+            if (result.errors && result.errors.length) {
+                const more = result.errorCount - result.errors.length;
+                problems.innerHTML = '<strong>Kept as text because they did not match the detected type:</strong><ul>' +
+                    result.errors.map(e => '<li>' + escapeHtml(e) + '</li>').join('') +
+                    (more > 0 ? '<li>... and ' + escapeHtml(more) + ' more</li>' : '') + '</ul>';
+                problems.classList.remove('hidden');
+            } else {
+                problems.classList.add('hidden');
+            }
+            el('result').classList.remove('hidden');
+        }
+
+        function showMessage(message, type) {
+            const cssClass = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            el('status-message').innerHTML = '<div class="' + cssClass + '">' + escapeHtml(message) + '</div>';
+        }
+
+        function onServerError(error) {
+            el('import-btn').disabled = false;
+            showMessage((error && error.message) || String(error), 'error');
+        }
+    </script>
+</body>
+</html>

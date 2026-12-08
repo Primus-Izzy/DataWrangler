@@ -65,149 +65,6 @@ function dataOpsIsInternalSheet_(name) {
   return false;
 }
 
-/**
- * Resolves a scope description into the ranges an operation should touch.
- *
- * scope.mode is one of:
- *   'selection'  the range the user has highlighted
- *   'range'      an explicit A1 range on scope.sheetName (or the active sheet)
- *   'sheet'      the whole used area of scope.sheetName (or the active sheet)
- *   'allSheets'  the used area of every visible, non-internal sheet
- *
- * Returns [{ sheet, range, sheetName, a1, rows, columns }].
- */
-function dataOpsTargets_(scope) {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  var mode = (scope && scope.mode) || 'sheet';
-  var targets = [];
-  var i;
-
-  if (mode === 'selection') {
-    var activeSheet = SpreadsheetApp.getActiveSheet();
-    var selected = activeSheet.getActiveRange();
-    if (!selected) {
-      throw new Error('Select the cells you want to work on first.');
-    }
-    targets.push(dataOpsDescribeTarget_(activeSheet, selected));
-
-  } else if (mode === 'range') {
-    var namedSheet = scope && scope.sheetName
-      ? spreadsheet.getSheetByName(scope.sheetName)
-      : SpreadsheetApp.getActiveSheet();
-    if (!namedSheet) {
-      throw new Error('Sheet not found: ' + scope.sheetName);
-    }
-    if (!scope || !scope.a1) {
-      throw new Error('An A1 range is required for this scope.');
-    }
-    targets.push(dataOpsDescribeTarget_(namedSheet, namedSheet.getRange(scope.a1)));
-
-  } else if (mode === 'allSheets') {
-    var sheets = spreadsheet.getSheets();
-    for (i = 0; i < sheets.length; i++) {
-      var candidate = sheets[i];
-      if (dataOpsIsInternalSheet_(candidate.getName())) continue;
-      if (scope && scope.skipHidden && candidate.isSheetHidden()) continue;
-      if (candidate.getLastRow() === 0 || candidate.getLastColumn() === 0) continue;
-      targets.push(dataOpsDescribeTarget_(candidate, candidate.getDataRange()));
-    }
-    if (targets.length === 0) {
-      throw new Error('No sheet in this spreadsheet holds any data.');
-    }
-
-  } else {
-    var sheet = scope && scope.sheetName
-      ? spreadsheet.getSheetByName(scope.sheetName)
-      : SpreadsheetApp.getActiveSheet();
-    if (!sheet) {
-      throw new Error('Sheet not found: ' + scope.sheetName);
-    }
-    if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
-      throw new Error('Sheet "' + sheet.getName() + '" is empty.');
-    }
-    targets.push(dataOpsDescribeTarget_(sheet, sheet.getDataRange()));
-  }
-
-  return targets;
-}
-
-function dataOpsDescribeTarget_(sheet, range) {
-  return {
-    sheet: sheet,
-    range: range,
-    sheetName: sheet.getName(),
-    a1: range.getA1Notation(),
-    rows: range.getNumRows(),
-    columns: range.getNumColumns()
-  };
-}
-
-/**
- * Sheets the sidebar can offer as a scope, plus what is selected right now.
- * Zero-argument and never throws, so it is safe to call on sidebar load.
- */
-function getScopeOptions() {
-  try {
-    var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    var sheets = spreadsheet.getSheets();
-    var list = [];
-    for (var i = 0; i < sheets.length; i++) {
-      var sheet = sheets[i];
-      if (dataOpsIsInternalSheet_(sheet.getName())) continue;
-      list.push({
-        name: sheet.getName(),
-        rows: Math.max(0, sheet.getLastRow()),
-        columns: Math.max(0, sheet.getLastColumn()),
-        hidden: sheet.isSheetHidden()
-      });
-    }
-
-    var selection = null;
-    try {
-      var activeSheet = SpreadsheetApp.getActiveSheet();
-      var activeRange = activeSheet.getActiveRange();
-      if (activeRange) {
-        selection = {
-          sheetName: activeSheet.getName(),
-          a1: activeRange.getA1Notation(),
-          rows: activeRange.getNumRows(),
-          columns: activeRange.getNumColumns()
-        };
-      }
-    } catch (selectionError) {
-      selection = null;
-    }
-
-    return { success: true, sheets: list, selection: selection, activeSheet: selection ? selection.sheetName : '' };
-  } catch (error) {
-    return { success: false, error: error.toString(), sheets: [], selection: null, activeSheet: '' };
-  }
-}
-
-/**
- * A one-line description of what a scope currently covers, for the sidebar to
- * show before the user commits to anything.
- */
-function describeScope(scope) {
-  try {
-    var targets = dataOpsTargets_(scope);
-    var parts = [];
-    var cells = 0;
-    for (var i = 0; i < targets.length; i++) {
-      parts.push({
-        sheetName: targets[i].sheetName,
-        a1: targets[i].a1,
-        rows: targets[i].rows,
-        columns: targets[i].columns
-      });
-      cells += targets[i].rows * targets[i].columns;
-    }
-    return { success: true, targets: parts, sheetCount: parts.length, cellCount: cells };
-  } catch (error) {
-    return { success: false, error: error.message || error.toString(), targets: [] };
-  }
-}
-
 /* --------------------------------------------------------------- snapshots */
 
 function dataOpsUndoSheet_(createIfMissing) {
@@ -215,10 +72,14 @@ function dataOpsUndoSheet_(createIfMissing) {
   var sheet = spreadsheet.getSheetByName(DATAOPS_UNDO_SHEET);
 
   if (!sheet && createIfMissing) {
+    // insertSheet makes the new sheet the active one; the user stays on the sheet they were
+    // working on, because every tool that follows acts on the active sheet.
+    var previous = spreadsheet.getActiveSheet();
     sheet = spreadsheet.insertSheet(DATAOPS_UNDO_SHEET);
     sheet.getRange(1, 1, 1, DATAOPS_UNDO_HEADERS.length).setValues([DATAOPS_UNDO_HEADERS]);
     sheet.setFrozenRows(1);
     sheet.hideSheet();
+    if (spreadsheet.getActiveSheet().getSheetId() !== previous.getSheetId()) previous.activate();
   }
 
   return sheet || null;
@@ -491,11 +352,12 @@ function getUndoHistory() {
 }
 
 function dataOpsIsoString_(value) {
+  // Shown to the user, so it is written in the spreadsheet's own time zone, not UTC.
   try {
-    if (dataOpsIsDate_(value)) return value.toISOString();
-    if (!value) return '';
-    var parsed = new Date(value);
-    return isNaN(parsed.getTime()) ? String(value) : parsed.toISOString();
+    var date = dataOpsIsDate_(value) ? value : (value ? new Date(value) : null);
+    if (!date) return '';
+    if (isNaN(date.getTime())) return String(value);
+    return Utilities.formatDate(date, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm');
   } catch (error) {
     return '';
   }
@@ -607,7 +469,7 @@ function undoSnapshot(snapshotId) {
         dataOpsEnsureSize_(target, block.row + numRows - 1, block.column + numColumns - 1);
       }
 
-      target.getRange(block.row, block.column, numRows, numColumns).setValues(payload);
+      dataOpsWriteRestore_(target, block.row, block.column, payload);
       restoredCells += numRows * numColumns;
       if (touchedSheets.indexOf(block.sheetName) === -1) touchedSheets.push(block.sheetName);
     }
@@ -741,38 +603,119 @@ function dataOpsConfirmDestructive_(title, whatWillHappen, targets) {
 
 /* ----------------------------------------------------------------- helpers */
 
+/* ------------------------------------------------- writing values safely */
+
 /**
- * Reads every target's values and formulas, one call each per target.
+ * Formulas that can fill neighbouring cells (array results). Those cells are never written.
  */
-function dataOpsReadTargets_(targets) {
-  var reads = [];
-  for (var i = 0; i < targets.length; i++) {
-    reads.push({
-      target: targets[i],
-      values: targets[i].range.getValues(),
-      // Read alongside the values so callers can leave formula cells alone.
-      // getValues returns a formula's RESULT, so writing that result back
-      // would silently replace the formula with a frozen number.
-      formulas: targets[i].range.getFormulas()
+var DATAOPS_SPILL_RE = /(^=\s*\{)|\b(ARRAYFORMULA|FILTER|QUERY|SORT|SORTN|UNIQUE|SPLIT|FLATTEN|SEQUENCE|TRANSPOSE|IMPORTRANGE|IMPORTDATA|IMPORTHTML|IMPORTXML|IMPORTFEED|MMULT|MAP|BYROW|BYCOL|MAKEARRAY|SCAN|HSTACK|VSTACK|TOCOL|TOROW|CHOOSECOLS|CHOOSEROWS|WRAPROWS|WRAPCOLS|GOOGLEFINANCE)\s*\(/i;
+
+/**
+ * Text Google Sheets would turn into a number, date, boolean or formula when it is written back
+ * with setValues. Such text is written with a leading apostrophe, which marks it as text without
+ * showing in the cell.
+ */
+var DATAOPS_TEXT_MARKER_PATTERNS = [
+  /^[=+\-@']/,
+  /^[(\s]*[+-]?\s*[$\u20ac\u00a3\u00a5\u20b9\u20a6]?\s*[\d.,\s]*\d[\d.,\s]*%?\s*\)?\s*[$\u20ac\u00a3\u00a5\u20b9\u20a6]?$/,
+  /^[+-]?\d+(?:\.\d+)?e[+-]?\d+$/i,
+  /^\d{1,4}[\/.\-]\d{1,2}(?:[\/.\-]\d{1,4})?(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?)?$/i,
+  /^\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?$/i,
+  /^(?:true|false)$/i,
+  /^#(?:N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!|ERROR!)$/i
+];
+var DATAOPS_MONTH_DATE_RE = /^(?:[a-z]{3,9},?\s+)?(?:\d{1,2}(?:st|nd|rd|th)?[\s\-.]+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:[\s\-.]+\d{1,2}(?:st|nd|rd|th)?)?,?(?:[\s\-.]+\d{2,4})?$/i;
+
+function dataOpsNeedsTextMarker_(text) {
+  for (var i = 0; i < DATAOPS_TEXT_MARKER_PATTERNS.length; i++) {
+    if (DATAOPS_TEXT_MARKER_PATTERNS[i].test(text)) return true;
+  }
+  return /\d/.test(text) && DATAOPS_MONTH_DATE_RE.test(text);
+}
+
+/**
+ * The value to hand to setValues. Text that Sheets would reinterpret (a ZIP code "02134", the text
+ * "=1+1", "1/2") is kept as text; everything else, and every cell of a text-formatted range, goes
+ * through unchanged.
+ */
+function toCellInput_(value, plainText) {
+  if (typeof value !== 'string' || value === '' || plainText) return value;
+  return dataOpsNeedsTextMarker_(value) ? "'" + value : value;
+}
+
+/**
+ * The cells an array formula (ARRAYFORMULA, FILTER, QUERY, SPLIT, IMPORTRANGE...) may fill, as a
+ * set of "row:column" keys relative to the range. Writing into one of them replaces the spilled
+ * result with a fixed value and breaks the formula (#REF!), so they are left alone.
+ */
+function dataOpsSpillCells_(formulas) {
+  var cells = {};
+  for (var r = 0; r < formulas.length; r++) {
+    for (var c = 0; c < formulas[r].length; c++) {
+      if (!formulas[r][c] || !DATAOPS_SPILL_RE.test(formulas[r][c])) continue;
+      for (var below = r + 1; below < formulas.length; below++) {
+        if (!formulas[below][c]) cells[below + ':' + c] = true;
+      }
+      for (var right = c + 1; right < formulas[r].length; right++) {
+        if (!formulas[r][right]) cells[r + ':' + right] = true;
+      }
+    }
+  }
+  return cells;
+}
+
+/**
+ * A copy of a block of values for an undo point: a formula cell is stored as { f: formula } so undo
+ * puts the formula back, and a cell an array formula fills is stored as { s: 1 } so undo never
+ * writes into it.
+ */
+function dataOpsSnapshotGrid_(values, formulas) {
+  var spill = dataOpsSpillCells_(formulas);
+  return values.map(function (line, r) {
+    return line.map(function (cell, c) {
+      if (formulas[r] && formulas[r][c]) return { f: formulas[r][c] };
+      if (spill[r + ':' + c]) return { s: 1 };
+      return cell;
     });
-  }
-  return reads;
+  });
 }
 
 /**
- * Turns a 1-based column number into its letter form (handles past Z).
+ * Writes recorded cell values back. A recorded formula ({ f: '=...' }) goes back as a formula;
+ * text that Sheets would turn into a number, date or formula goes back as text, so undo restores
+ * exactly what was there. A cell recorded as { s: 1 } was filled by an array formula and is not
+ * written. Runs of cells that are written go back in one call each.
  */
-function dataOpsColumnLetter_(column) {
-  var letters = '';
-  var remaining = column;
-  while (remaining > 0) {
-    var index = (remaining - 1) % 26;
-    letters = String.fromCharCode(65 + index) + letters;
-    remaining = Math.floor((remaining - 1) / 26);
+function dataOpsWriteRestore_(sheet, row, column, payload) {
+  var numRows = payload.length;
+  var numColumns = payload[0].length;
+  var formats = sheet.getRange(row, column, numRows, numColumns).getNumberFormats();
+  var isSkipped = function (cell) { return !!(cell && typeof cell === 'object' && cell.s); };
+  var input = function (cell, r, c) {
+    if (cell && typeof cell === 'object' && typeof cell.f === 'string') return cell.f;
+    return toCellInput_(cell, formats[r][c] === '@');
+  };
+
+  var anySkipped = payload.some(function (line) { return line.some(isSkipped); });
+  if (!anySkipped) {
+    sheet.getRange(row, column, numRows, numColumns).setValues(payload.map(function (line, r) {
+      return line.map(function (cell, c) { return input(cell, r, c); });
+    }));
+    return;
   }
-  return letters;
+
+  for (var r = 0; r < numRows; r++) {
+    var start = -1;
+    for (var c = 0; c <= numColumns; c++) {
+      var write = c < numColumns && !isSkipped(payload[r][c]);
+      if (write && start === -1) start = c;
+      if (!write && start !== -1) {
+        var segment = [];
+        for (var k = start; k < c; k++) segment.push(input(payload[r][k], r, k));
+        sheet.getRange(row + r, column + start, 1, segment.length).setValues([segment]);
+        start = -1;
+      }
+    }
+  }
 }
 
-function dataOpsCellAddress_(row, column) {
-  return dataOpsColumnLetter_(column) + row;
-}

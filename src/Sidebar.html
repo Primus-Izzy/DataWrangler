@@ -5,490 +5,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DataWrangler - Import Wizard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <?!= include('Styles'); ?>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Google Sans', sans-serif;
-            font-size: 14px;
-            line-height: 1.5;
-            color: #202124;
-            background-color: #ffffff;
-        }
-
-        .container {
-            padding: 16px;
-            max-width: 100%;
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 24px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid #e8eaed;
-        }
-
-        .header h1 {
-            font-size: 20px;
-            font-weight: 500;
-            color: #1a73e8;
-            margin-bottom: 4px;
-        }
-
-        .header p {
-            font-size: 12px;
-            color: #5f6368;
-        }
-
-        .wizard-steps {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 24px;
-            padding: 0 8px;
-        }
-
-        .step {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            flex: 1;
-            position: relative;
-        }
-
-        .step-number {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background-color: #dadce0;
-            color: #5f6368;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 600;
-            font-size: 14px;
-            margin-bottom: 8px;
-        }
-
-        .step.active .step-number {
-            background-color: #1a73e8;
-            color: white;
-        }
-
-        .step.completed .step-number {
-            background-color: #34a853;
-            color: white;
-        }
-
-        .step-title {
-            font-size: 11px;
-            text-align: center;
-            color: #5f6368;
-        }
-
-        .step.active .step-title {
-            color: #1a73e8;
-            font-weight: 500;
-        }
-
-        .step-connector {
-            position: absolute;
-            top: 16px;
-            left: 50%;
-            width: calc(100% - 32px);
-            height: 2px;
-            background-color: #e8eaed;
-            z-index: -1;
-        }
-
-        .step:last-child .step-connector {
-            display: none;
-        }
-
-        .step.completed .step-connector {
-            background-color: #34a853;
-        }
-
-        .wizard-content {
-            margin-bottom: 24px;
-        }
-
-        .step-content {
-            display: none;
-        }
-
-        .step-content.active {
-            display: block;
-        }
-
-        .form-group {
-            margin-bottom: 16px;
-        }
-
-        .form-label {
-            display: block;
-            font-weight: 500;
-            margin-bottom: 6px;
-            font-size: 13px;
-            color: #3c4043;
-        }
-
-        .form-input, .form-select, .form-textarea {
-            width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            font-size: 13px;
-            transition: border-color 0.2s;
-        }
-
-        .form-input:focus, .form-select:focus, .form-textarea:focus {
-            outline: none;
-            border-color: #1a73e8;
-            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
-        }
-
-        .form-textarea {
-            min-height: 120px;
-            font-family: 'Courier New', monospace;
-        }
-
-        .btn {
-            padding: 8px 16px;
-            border: none;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-primary {
-            background-color: #1a73e8;
-            color: white;
-        }
-
-        .btn-primary:hover {
-            background-color: #1557b0;
-        }
-
-        .btn-secondary {
-            background-color: #f8f9fa;
-            color: #3c4043;
-            border: 1px solid #dadce0;
-        }
-
-        .btn-secondary:hover {
-            background-color: #e8f0fe;
-        }
-
-        .btn-success {
-            background-color: #34a853;
-            color: white;
-        }
-
-        .btn-success:hover {
-            background-color: #2d9643;
-        }
-
-        .btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .btn-full {
-            width: 100%;
-            justify-content: center;
-        }
-
-        .source-options {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-
-        .source-option {
-            border: 2px solid #e8eaed;
-            border-radius: 8px;
-            padding: 16px;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .source-option:hover {
-            border-color: #1a73e8;
-            background-color: #f8f9fa;
-        }
-
-        .source-option.selected {
-            border-color: #1a73e8;
-            background-color: #e8f0fe;
-        }
-
-        .source-icon {
-            font-size: 32px;
-            margin-bottom: 8px;
-            color: #5f6368;
-        }
-
-        .source-option.selected .source-icon {
-            color: #1a73e8;
-        }
-
-        .source-title {
-            font-weight: 500;
-            margin-bottom: 4px;
-        }
-
-        .source-desc {
-            font-size: 11px;
-            color: #5f6368;
-        }
-
-        .format-options {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 16px;
-        }
-
-        .format-option {
-            border: 1px solid #dadce0;
-            border-radius: 6px;
-            padding: 12px;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .format-option:hover {
-            background-color: #f8f9fa;
-        }
-
-        .format-option.selected {
-            background-color: #e8f0fe;
-            border-color: #1a73e8;
-            color: #1a73e8;
-        }
-
-        .preview-section {
-            background-color: #f8f9fa;
-            border: 1px solid #e8eaed;
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 16px;
-        }
-
-        .preview-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11px;
-        }
-
-        .preview-table th,
-        .preview-table td {
-            border: 1px solid #dadce0;
-            padding: 6px;
-            text-align: left;
-        }
-
-        .preview-table th {
-            background-color: #e8eaed;
-            font-weight: 500;
-        }
-
-        .column-mapping {
-            background-color: #ffffff;
-            border: 1px solid #e8eaed;
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 12px;
-        }
-
-        .mapping-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .mapping-title {
-            font-weight: 500;
-            font-size: 13px;
-        }
-
-        .mapping-controls {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-bottom: 8px;
-        }
-
-        .data-type-indicator {
-            display: inline-block;
-            padding: 2px 6px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 500;
-        }
-
-        .type-text { background-color: #e8f0fe; color: #1a73e8; }
-        .type-number { background-color: #e6f4ea; color: #137333; }
-        .type-date { background-color: #fef7e0; color: #f57c00; }
-        .type-boolean { background-color: #f3e8fd; color: #9c27b0; }
-        .type-email { background-color: #e8f5e8; color: #2e7d32; }
-
-        .error-list {
-            background-color: #fce8e6;
-            border-radius: 6px;
-            padding: 8px;
-            margin-top: 8px;
-            font-size: 11px;
-            color: #d93025;
-        }
-
-        .error-list ul {
-            margin-left: 16px;
-        }
-
-        .import-options {
-            background-color: #f8f9fa;
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 16px;
-        }
-
-        .options-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-top: 12px;
-        }
-
-        .checkbox-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .checkbox-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-        }
-
-        .checkbox {
-            width: 16px;
-            height: 16px;
-        }
-
-        .wizard-navigation {
-            display: flex;
-            justify-content: space-between;
-            padding-top: 16px;
-            border-top: 1px solid #e8eaed;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 20px;
-            color: #5f6368;
-        }
-
-        .error {
-            background-color: #fce8e6;
-            color: #d93025;
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            margin-bottom: 12px;
-        }
-
-        .success {
-            background-color: #e6f4ea;
-            color: #137333;
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            margin-bottom: 12px;
-        }
-
-        .info {
-            background-color: #e8f0fe;
-            color: #1a73e8;
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            margin-bottom: 12px;
-        }
-
-        .sample-data {
-            font-size: 11px;
-            background-color: #f8f9fa;
-            border: 1px solid #e8eaed;
-            border-radius: 6px;
-            padding: 8px;
-            margin-top: 8px;
-        }
-
-        .material-icons {
-            font-size: 18px;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        .analysis-summary {
-            background-color: #e8f0fe;
-            border-radius: 6px;
-            padding: 12px;
-            margin-bottom: 16px;
-        }
-
-        .summary-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            font-size: 12px;
-        }
-
-        .summary-item {
-            display: flex;
-            justify-content: space-between;
-        }
-    </style>
-
-    <style>
-        /* Mapping templates, incremental import and undo — 300px safe */
-        .dw-panel { border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
-        .dw-panel h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #202124; }
-        .dw-field { margin-bottom: 10px; }
-        .dw-label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 4px; color: #3c4043; }
-        .dw-input, .dw-select { width: 100%; max-width: 100%; padding: 6px 8px; border: 1px solid #dadce0;
-            border-radius: 4px; font-size: 12px; background: #fff; color: #202124; }
+        /* Mapping templates, incremental import and undo (kept within the 300 px sidebar) */
         .dw-note { font-size: 12px; color: #5f6368; line-height: 1.4; margin-bottom: 8px; }
         .dw-actions { display: flex; gap: 6px; margin-top: 8px; }
         .dw-actions .btn { flex: 1; justify-content: center; }
-        .dw-status { padding: 8px; border-radius: 4px; margin-top: 8px; font-size: 12px; line-height: 1.4; }
+        .dw-status { padding: 8px; border-radius: 4px; margin-top: 8px; font-size: 12px; line-height: 1.4; word-break: break-word; }
         .dw-ok { background: #e6f4ea; color: #137333; }
         .dw-bad { background: #fce8e6; color: #b3261e; }
         .dw-info { background: #e8f0fe; color: #1967d2; }
         .dw-scroll { max-height: 200px; overflow-y: auto; overflow-x: hidden; }
         .dw-row { border-bottom: 1px solid #eee; padding: 6px 0; font-size: 12px; word-break: break-word; }
-        .dw-check { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 8px; font-size: 12px; }
-        .dw-check label { font-size: 12px; line-height: 1.4; }
+        .dw-undo-item { border: 1px solid #e0e0e0; border-radius: 4px; padding: 8px; margin-bottom: 8px; font-size: 12px; word-break: break-word; }
     </style>
 </head>
 <body>
@@ -521,6 +50,8 @@
             </div>
         </div>
 
+        <div id="status-message" role="status" aria-live="polite"></div>
+
         <!-- Wizard Content -->
         <div class="wizard-content">
             <!-- Step 1: Data Source -->
@@ -531,102 +62,88 @@
                         <div class="source-option selected" data-source="paste" onclick="selectSource(this)">
                             <div class="source-icon material-icons">content_paste</div>
                             <div class="source-title">Paste Data</div>
-                            <div class="source-desc">Copy & paste CSV or JSON</div>
+                        </div>
+                        <div class="source-option" data-source="file" onclick="selectSource(this)">
+                            <div class="source-icon material-icons">upload_file</div>
+                            <div class="source-title">Upload File</div>
                         </div>
                         <div class="source-option" data-source="url" onclick="selectSource(this)">
                             <div class="source-icon material-icons">link</div>
                             <div class="source-title">From URL</div>
-                            <div class="source-desc">Import from web API</div>
                         </div>
                     </div>
                 </div>
 
                 <div id="paste-input" class="form-group">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <label class="form-label">Paste your data:</label>
-                        <button class="btn btn-secondary" onclick="loadSampleData()" style="font-size: 11px; padding: 4px 8px;">
-                            Load Sample
-                        </button>
+                        <label class="form-label" for="data-input" style="margin-bottom: 0;">Paste your data:</label>
+                        <button class="btn btn-secondary btn-small" onclick="loadSampleData()">Load Sample</button>
                     </div>
-                    <textarea class="form-textarea" id="data-input" placeholder="Paste CSV or JSON data here..."></textarea>
+                    <textarea class="form-textarea" id="data-input" placeholder="Paste CSV or JSON data here, or cells copied from a spreadsheet..."></textarea>
+                </div>
+
+                <div id="file-input" class="form-group hidden">
+                    <label class="form-label" for="file-field">Choose a CSV, TSV, TXT or JSON file:</label>
+                    <input type="file" class="form-input" id="file-field" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json" onchange="readSelectedFile(this)">
+                    <div class="form-hint" id="file-info">Files up to 10 MB. The file is read in your browser and sent only to this spreadsheet.</div>
                 </div>
 
                 <div id="url-input" class="form-group hidden">
                     <label class="form-label" for="url-field">Enter URL:</label>
-                    <input type="text" class="form-input" id="url-field" placeholder="https://api.example.com/data.json">
-                    
+                    <input type="url" class="form-input" id="url-field" placeholder="https://api.example.com/data.json">
                     <div style="margin-top: 8px;">
-                        <label class="form-label" for="headers-field">Headers (Optional):</label>
-                        <textarea class="form-textarea" id="headers-field" placeholder='{"Authorization": "Bearer token", "Content-Type": "application/json"}' style="min-height: 60px;"></textarea>
+                        <label class="form-label" for="headers-field">Request headers (optional, JSON):</label>
+                        <textarea class="form-textarea" id="headers-field" placeholder='{"Authorization": "Bearer your-token"}' style="min-height: 60px;"></textarea>
+                        <div class="form-hint">Sent with the request, for example an API key. Headers are never shown again after you save a job.</div>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Data Format:</label>
                     <div class="format-options">
-                        <div class="format-option selected" data-format="auto" onclick="selectFormat(this)">
-                            <div><strong>Auto-detect</strong></div>
-                            <div style="font-size: 11px; color: #5f6368;">Automatically detect format</div>
-                        </div>
-                        <div class="format-option" data-format="csv" onclick="selectFormat(this)">
-                            <div><strong>CSV</strong></div>
-                            <div style="font-size: 11px; color: #5f6368;">Comma-separated values</div>
-                        </div>
-                        <div class="format-option" data-format="json" onclick="selectFormat(this)">
-                            <div><strong>JSON</strong></div>
-                            <div style="font-size: 11px; color: #5f6368;">JavaScript Object Notation</div>
-                        </div>
+                        <div class="format-option selected" data-format="auto" onclick="selectFormat(this)"><strong>Auto-detect</strong></div>
+                        <div class="format-option" data-format="csv" onclick="selectFormat(this)"><strong>CSV</strong></div>
+                        <div class="format-option" data-format="json" onclick="selectFormat(this)"><strong>JSON</strong></div>
                     </div>
                 </div>
 
-                <div id="csv-options" class="form-group hidden">
+                <div id="csv-options" class="form-group">
                     <div class="options-grid">
                         <div>
                             <label class="form-label" for="delimiter-select">Delimiter:</label>
                             <select class="form-select" id="delimiter-select">
+                                <option value="auto">Auto-detect</option>
                                 <option value=",">Comma (,)</option>
                                 <option value=";">Semicolon (;)</option>
-                                <option value="\t">Tab</option>
+                                <option value="tab">Tab</option>
                                 <option value="|">Pipe (|)</option>
                             </select>
                         </div>
-                        <div style="display: flex; align-items: end;">
-                            <label class="checkbox-item">
-                                <input type="checkbox" class="checkbox" id="has-headers" checked>
-                                Data has headers
-                            </label>
+                        <div>
+                            <label class="form-label" for="decimal-select">Numbers look like:</label>
+                            <select class="form-select" id="decimal-select">
+                                <option value=".">1,234.56</option>
+                                <option value=",">1.234,56</option>
+                            </select>
                         </div>
                     </div>
+                    <label class="checkbox-item">
+                        <input type="checkbox" class="checkbox" id="has-headers" checked>
+                        First row contains column names
+                    </label>
                 </div>
             </div>
 
             <!-- Step 2: Analyze -->
             <div id="step-2" class="step-content">
-                <div id="analysis-loading" class="loading hidden">
-                    <i class="material-icons">hourglass_empty</i>
-                    <br>Analyzing data structure...
-                </div>
-
-                <div id="analysis-results" class="hidden">
+                <div id="analysis-results">
                     <div class="analysis-summary">
                         <h3 style="margin-bottom: 8px;">Data Analysis Summary</h3>
                         <div class="summary-grid">
-                            <div class="summary-item">
-                                <span>Total Rows:</span>
-                                <span id="total-rows">-</span>
-                            </div>
-                            <div class="summary-item">
-                                <span>Columns:</span>
-                                <span id="total-columns">-</span>
-                            </div>
-                            <div class="summary-item">
-                                <span>Data Format:</span>
-                                <span id="detected-format">-</span>
-                            </div>
-                            <div class="summary-item">
-                                <span>Has Headers:</span>
-                                <span id="has-headers-detected">-</span>
-                            </div>
+                            <div class="summary-item"><span>Data rows:</span><span id="total-rows">-</span></div>
+                            <div class="summary-item"><span>Columns:</span><span id="total-columns">-</span></div>
+                            <div class="summary-item"><span>Format:</span><span id="detected-format">-</span></div>
+                            <div class="summary-item"><span>Column names:</span><span id="has-headers-detected">-</span></div>
                         </div>
                     </div>
 
@@ -636,7 +153,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Data Preview:</label>
+                        <label class="form-label">Data Preview (first rows):</label>
                         <div class="preview-section">
                             <div id="data-preview"></div>
                         </div>
@@ -647,7 +164,7 @@
             <!-- Step 3: Column Mapping -->
             <div id="step-3" class="step-content">
                 <div class="info">
-                    Configure how each column should be imported and transformed.
+                    Choose the columns to import, their names in the sheet and their types. Values that do not match a type are handled in the next step.
                 </div>
 
                 <div id="column-mappings"></div>
@@ -655,59 +172,67 @@
                 <div class="form-group">
                     <button class="btn btn-secondary btn-full" onclick="addColumnMapping()">
                         <i class="material-icons">add</i>
-                        Add Column Mapping
+                        Add a Column With a Fixed Value
                     </button>
                 </div>
 
-                <div class="dw-panel" id="dw-template-panel">
-                    <h4>Reusable mapping template</h4>
-                    <div class="dw-note">Save this mapping under a name and load it next time. Templates match on the source column NAME, so a file whose columns have moved still maps correctly.</div>
-
-                    <div class="dw-field">
-                        <label class="dw-label" for="dw-template-picker">Saved templates</label>
-                        <select class="dw-select" id="dw-template-picker"></select>
+                <div class="import-options" id="template-panel">
+                    <h3 style="margin-bottom: 12px;">Reusable mapping template</h3>
+                    <div class="dw-note">Save this mapping under a name and load it next time. A template matches on the source column name, so a file whose columns have moved still maps correctly.</div>
+                    <div class="form-group">
+                        <label class="form-label" for="template-picker">Saved templates:</label>
+                        <select class="form-select" id="template-picker"></select>
                     </div>
                     <div class="dw-actions">
-                        <button class="btn btn-secondary btn-full" onclick="dwApplyTemplate()">Load</button>
-                        <button class="btn btn-secondary btn-full" onclick="dwDeleteTemplate()">Delete</button>
+                        <button class="btn btn-secondary" id="template-load-btn" onclick="applyTemplate()">Load</button>
+                        <button class="btn btn-secondary" id="template-delete-btn" onclick="deleteTemplate()">Delete</button>
                     </div>
-
-                    <div class="dw-field" style="margin-top: 12px;">
-                        <label class="dw-label" for="dw-template-name">Save current mapping as</label>
-                        <input type="text" class="dw-input" id="dw-template-name" placeholder="Monthly sales export">
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label class="form-label" for="template-name">Save the current mapping as:</label>
+                        <input type="text" class="form-input" id="template-name" placeholder="Monthly sales export" maxlength="60">
                     </div>
-                    <div class="dw-field">
-                        <label class="dw-label" for="dw-template-description">Description</label>
-                        <input type="text" class="dw-input" id="dw-template-description" placeholder="What this mapping is for">
+                    <div class="form-group">
+                        <label class="form-label" for="template-description">Description:</label>
+                        <input type="text" class="form-input" id="template-description" placeholder="What this mapping is for" maxlength="200">
                     </div>
-                    <button class="btn btn-primary btn-full" onclick="dwSaveTemplate()">Save template</button>
-
-                    <div id="dw-template-status"></div>
+                    <button class="btn btn-primary btn-full" id="template-save-btn" onclick="saveTemplate()">Save template</button>
+                    <div id="template-status" role="status"></div>
                 </div>
-
             </div>
 
             <!-- Step 4: Import Options -->
             <div id="step-4" class="step-content">
                 <div class="import-options">
-                    <h3 style="margin-bottom: 12px;">Import Settings</h3>
-                    
-                    <div class="options-grid">
-                        <div>
-                            <label class="form-label" for="start-row">Start Row:</label>
-                            <input type="number" class="form-input" id="start-row" value="1" min="1">
+                    <h3 style="margin-bottom: 12px;">Destination</h3>
+                    <div class="form-group">
+                        <label class="form-label" for="target-sheet">Import into:</label>
+                        <select class="form-select" id="target-sheet" onchange="onTargetChange()">
+                            <option value="">New sheet</option>
+                        </select>
+                    </div>
+                    <div id="new-sheet-group" class="form-group">
+                        <label class="form-label" for="new-sheet-name">New sheet name:</label>
+                        <input type="text" class="form-input" id="new-sheet-name" placeholder="Imported data" maxlength="90">
+                    </div>
+                    <div id="existing-sheet-group" class="form-group hidden">
+                        <div class="checkbox-group">
+                            <label class="checkbox-item"><input type="radio" name="write-mode" value="replace" checked onchange="onTargetChange()"> Replace the sheet's contents</label>
+                            <label class="checkbox-item"><input type="radio" name="write-mode" value="append" onchange="onTargetChange()"> Add rows below the existing data</label>
+                            <label class="checkbox-item"><input type="radio" name="write-mode" value="cell" onchange="onTargetChange()"> Write from a specific cell</label>
                         </div>
-                        <div>
-                            <label class="form-label" for="start-col">Start Column:</label>
-                            <input type="number" class="form-input" id="start-col" value="1" min="1">
+                        <div id="cell-position" class="options-grid hidden" style="margin-top: 8px;">
+                            <div>
+                                <label class="form-label" for="start-row">Start row:</label>
+                                <input type="number" class="form-input" id="start-row" value="1" min="1">
+                            </div>
+                            <div>
+                                <label class="form-label" for="start-col">Start column:</label>
+                                <input type="number" class="form-input" id="start-col" value="1" min="1">
+                            </div>
                         </div>
                     </div>
 
                     <div class="checkbox-group">
-                        <label class="checkbox-item">
-                            <input type="checkbox" class="checkbox" id="clear-sheet" checked>
-                            Clear sheet before import
-                        </label>
                         <label class="checkbox-item">
                             <input type="checkbox" class="checkbox" id="include-headers" checked>
                             Include column headers
@@ -723,72 +248,66 @@
                     </div>
                 </div>
 
+                <div class="import-options" id="incremental-panel">
+                    <h3 style="margin-bottom: 12px;">Incremental import</h3>
+                    <div class="dw-note">Add only the rows whose key is not already in the destination, so running the same import twice does not duplicate anything.</div>
+                    <label class="checkbox-item">
+                        <input type="checkbox" class="checkbox" id="incremental-enabled" onchange="onIncrementalChange()">
+                        Append only rows that are not already there
+                    </label>
+                    <div id="incremental-options" class="hidden" style="margin-top: 8px;">
+                        <div class="form-group">
+                            <label class="form-label" for="incremental-key">Key column (its name in the sheet, or its position from 1):</label>
+                            <input type="text" class="form-input" id="incremental-key" placeholder="Order ID" maxlength="200">
+                        </div>
+                        <div class="dw-note">Keys are compared ignoring capitals and spaces at the ends. A row with an empty key is always imported, because there is nothing to compare. Rows are added below the existing data.</div>
+                        <button class="btn btn-secondary btn-full" id="incremental-preview-btn" onclick="previewIncremental()">Preview what would be added</button>
+                    </div>
+                    <div id="incremental-status" role="status"></div>
+                    <div id="incremental-result" class="dw-scroll"></div>
+                </div>
+
                 <div class="import-options">
                     <h3 style="margin-bottom: 12px;">Error Handling</h3>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="transform-error-handling">On Data Type Error:</label>
-                        <select class="form-select" id="transform-error-handling">
-                            <option value="skip_row">Skip entire row</option>
-                            <option value="use_original">Use original value</option>
-                            <option value="use_default">Use default value</option>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="value-error-handling">When a value does not match its column type:</label>
+                        <select class="form-select" id="value-error-handling">
+                            <option value="use_original">Keep the original value</option>
+                            <option value="skip_row">Skip the whole row</option>
+                            <option value="use_default">Use the column's default value</option>
                         </select>
+                        <div class="form-hint">Every problem is listed after the import.</div>
                     </div>
-
-                    <div class="form-group">
-                        <label class="form-label" for="row-error-handling">On Row Processing Error:</label>
-                        <select class="form-select" id="row-error-handling">
-                            <option value="skip_row">Skip row</option>
-                            <option value="continue">Continue with errors</option>
-                        </select>
-                    </div>
-                </div>
-
-
-                <div class="dw-panel" id="dw-incremental-panel">
-                    <h4>Incremental import</h4>
-                    <div class="dw-note">Append only the rows whose key is not already in the destination sheet, so running the same import twice does not duplicate anything.</div>
-
-                    <div class="dw-check">
-                        <input type="checkbox" id="dw-incremental-enabled" onchange="dwToggleIncremental()">
-                        <label for="dw-incremental-enabled">Append only rows that are not already there</label>
-                    </div>
-
-                    <div id="dw-incremental-options" style="display: none;">
-                        <div class="dw-field">
-                            <label class="dw-label" for="dw-key-column">Key column (name, or its position from 1)</label>
-                            <input type="text" class="dw-input" id="dw-key-column" placeholder="Order ID">
-                        </div>
-                        <div class="dw-note">The key is compared case-insensitively, ignoring leading and trailing spaces. Rows with an empty key are always imported, because there is nothing to compare.</div>
-                        <button class="btn btn-secondary btn-full" onclick="dwPreviewIncremental()">Preview what would be added</button>
-                    </div>
-
-                    <div id="dw-incremental-status"></div>
-                    <div id="dw-incremental-result"></div>
-                </div>
-
-                <div class="dw-panel">
-                    <h4>Undo</h4>
-                    <div class="dw-note">An import stores an undo point: appended rows are removed again, and a sheet that was cleared has its values written back. Formatting is not part of a snapshot.</div>
-                    <div class="dw-actions">
-                        <button class="btn btn-secondary btn-full" onclick="dwLoadUndo()">Refresh</button>
-                        <button class="btn btn-warning btn-full" onclick="dwUndoLast()">Undo last import</button>
-                    </div>
-                    <div id="dw-undo-list" class="dw-scroll"></div>
                 </div>
 
                 <div class="import-options">
                     <h3 style="margin-bottom: 12px;">Save as Job (Optional)</h3>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="job-name">Job Name:</label>
-                        <input type="text" class="form-input" id="job-name" placeholder="My Import Job">
+                    <div id="job-fields">
+                        <div class="form-group">
+                            <label class="form-label" for="job-name">Job Name:</label>
+                            <input type="text" class="form-input" id="job-name" placeholder="My Import Job" maxlength="100">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" for="job-description">Description:</label>
+                            <input type="text" class="form-input" id="job-description" placeholder="Brief description of this import" maxlength="300">
+                            <div class="form-hint">Saved jobs can be run again or on a schedule from Extensions &gt; DataWrangler &gt; Saved Jobs.</div>
+                        </div>
                     </div>
+                    <div id="job-note" class="muted hidden">Jobs can be saved for imports from a URL, so they fetch fresh data each time they run.</div>
+                </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="job-description">Description:</label>
-                        <input type="text" class="form-input" id="job-description" placeholder="Brief description of this import">
+                <div class="import-options" id="undo-panel">
+                    <h3 style="margin-bottom: 12px;">Undo</h3>
+                    <div class="dw-note">An import you start here stores an undo point: a new sheet is deleted again, added rows are removed, and a sheet that was cleared or overwritten has its values written back. Formatting is not part of an undo point, and scheduled runs store none.</div>
+                    <div class="dw-actions">
+                        <button class="btn btn-secondary" onclick="loadUndo()">Refresh list</button>
+                        <button class="btn btn-secondary" onclick="undoLast()">Undo last import</button>
                     </div>
+                    <div class="dw-actions">
+                        <button class="btn btn-secondary" onclick="clearUndo()">Clear undo history</button>
+                    </div>
+                    <div id="undo-status" role="status"></div>
+                    <div id="undo-list" class="dw-scroll"></div>
                 </div>
 
                 <div class="form-group">
@@ -805,7 +324,13 @@
 
                 <div id="import-results" class="hidden">
                     <div class="success" id="import-success"></div>
+                    <div id="import-warnings" class="warning-list hidden"></div>
                     <div id="import-errors" class="error-list hidden"></div>
+                    <div id="import-undo" class="hidden"></div>
+                    <button class="btn btn-secondary btn-full" style="margin-top: 12px;" onclick="startNewImport()">
+                        <i class="material-icons">restart_alt</i>
+                        Start a New Import
+                    </button>
                 </div>
             </div>
         </div>
@@ -816,280 +341,286 @@
                 <i class="material-icons">arrow_back</i>
                 Previous
             </button>
+            <span></span>
             <button class="btn btn-primary" id="next-btn" onclick="nextStep()">
                 Next
                 <i class="material-icons">arrow_forward</i>
             </button>
         </div>
-
-        <div id="status-message"></div>
     </div>
 
     <script>
-        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        const MAX_FILE_BYTES = 10 * 1024 * 1024;
+        const TYPE_OPTIONS = [
+            ['text', 'Text'], ['number', 'Number'], ['integer', 'Whole number'], ['date', 'Date'],
+            ['boolean', 'Yes/No'], ['email', 'Email'], ['url', 'URL']
+        ];
+        const DATE_FORMAT_OPTIONS = [
+            ['yyyy-mm-dd', '2024-06-15'], ['mm/dd/yyyy', '06/15/2024'], ['dd/mm/yyyy', '15/06/2024'],
+            ['dd.mm.yyyy', '15.06.2024'], ['mmm d, yyyy', 'Jun 15, 2024'], ['yyyy-mm-dd hh:mm', '2024-06-15 14:30'],
+            ['mm/dd/yyyy hh:mm', '06/15/2024 14:30'], ['dd/mm/yyyy hh:mm', '15/06/2024 14:30']
+        ];
 
         let currentStep = 1;
         let dataSource = 'paste';
         let dataFormat = 'auto';
+        let uploadedFile = { name: '', text: '' };
         let analysisResult = null;
+        let analyzedSource = null;
+        let mappingsForAnalysis = null;
         let columnMappings = [];
         let mappingCounter = 0;
+        let busy = false;
+        let messageTimer = null;
+
+        function el(id) {
+            return document.getElementById(id);
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         // Step Navigation
         function nextStep() {
-            if (currentStep < 4) {
-                if (validateCurrentStep()) {
-                    if (currentStep === 1) {
-                        analyzeData();
-                    } else if (currentStep === 2) {
-                        setupColumnMappings();
-                        currentStep++;
-                        updateWizardUI();
-                    } else {
-                        currentStep++;
-                        updateWizardUI();
-                    }
+            if (busy) return;
+            clearMessage();
+            if (currentStep === 1) {
+                if (validateSource()) analyzeData();
+            } else if (currentStep === 2) {
+                if (!analysisResult) return;
+                if (mappingsForAnalysis !== analysisResult) setupColumnMappings();
+                goToStep(3);
+            } else if (currentStep === 3) {
+                if (!columnMappings.some(mapping => mapping.include)) {
+                    showMessage('Include at least one column.', 'error');
+                    return;
                 }
+                goToStep(4);
+                loadTargets();
             }
         }
 
         function previousStep() {
-            if (currentStep > 1) {
-                currentStep--;
-                updateWizardUI();
-            }
+            if (busy || currentStep <= 1) return;
+            clearMessage();
+            goToStep(currentStep - 1);
+        }
+
+        function goToStep(step) {
+            currentStep = step;
+            updateWizardUI();
+            window.scrollTo(0, 0);
         }
 
         function updateWizardUI() {
-            // Update step indicators
             document.querySelectorAll('.step').forEach(step => {
-                const stepNum = parseInt(step.dataset.step);
+                const stepNum = parseInt(step.dataset.step, 10);
                 step.classList.remove('active', 'completed');
-                
-                if (stepNum < currentStep) {
-                    step.classList.add('completed');
-                } else if (stepNum === currentStep) {
-                    step.classList.add('active');
-                }
+                if (stepNum < currentStep) step.classList.add('completed');
+                else if (stepNum === currentStep) step.classList.add('active');
             });
+            document.querySelectorAll('.step-content').forEach(content => content.classList.remove('active'));
+            el('step-' + currentStep).classList.add('active');
 
-            // Update content visibility
-            document.querySelectorAll('.step-content').forEach(content => {
-                content.classList.remove('active');
-            });
-            document.getElementById(`step-${currentStep}`).classList.add('active');
-
-            // Update navigation buttons
-            document.getElementById('prev-btn').style.display = currentStep > 1 ? 'inline-flex' : 'none';
-            
-            const nextBtn = document.getElementById('next-btn');
+            el('prev-btn').style.display = currentStep > 1 ? 'inline-flex' : 'none';
+            const nextBtn = el('next-btn');
             if (currentStep === 4) {
                 nextBtn.style.display = 'none';
             } else {
                 nextBtn.style.display = 'inline-flex';
-                nextBtn.innerHTML = currentStep === 3 ? 
-                    'Configure Import <i class="material-icons">arrow_forward</i>' :
-                    'Next <i class="material-icons">arrow_forward</i>';
+                const label = currentStep === 1 ? 'Analyze' : currentStep === 3 ? 'Configure Import' : 'Next';
+                nextBtn.innerHTML = label + ' <i class="material-icons">arrow_forward</i>';
             }
         }
 
-        function validateCurrentStep() {
-            switch (currentStep) {
-                case 1:
-                    if (dataSource === 'paste') {
-                        const dataInput = document.getElementById('data-input').value.trim();
-                        if (!dataInput) {
-                            showMessage('Please paste your data or select a URL source.', 'error');
-                            return false;
-                        }
-                    } else if (dataSource === 'url') {
-                        const urlInput = document.getElementById('url-field').value.trim();
-                        if (!urlInput) {
-                            showMessage('Please enter a URL.', 'error');
-                            return false;
-                        }
-                        if (!isValidUrl(urlInput)) {
-                            showMessage('Please enter a valid URL.', 'error');
-                            return false;
-                        }
-                    }
-                    return true;
-                case 2:
-                    return analysisResult && analysisResult.success;
-                case 3:
-                    const enabledMappings = columnMappings.filter(m => m.include);
-                    if (enabledMappings.length === 0) {
-                        showMessage('Please enable at least one column mapping.', 'error');
-                        return false;
-                    }
-                    return true;
-                default:
-                    return true;
-            }
+        function setBusy(value) {
+            busy = value;
+            el('next-btn').disabled = value;
+            el('prev-btn').disabled = value;
+            el('import-btn').disabled = value;
         }
 
         // Data Source Selection
         function selectSource(element) {
-            document.querySelectorAll('.source-option').forEach(opt => opt.classList.remove('selected'));
+            document.querySelectorAll('.source-option').forEach(option => option.classList.remove('selected'));
             element.classList.add('selected');
             dataSource = element.dataset.source;
-
-            document.getElementById('paste-input').classList.toggle('hidden', dataSource !== 'paste');
-            document.getElementById('url-input').classList.toggle('hidden', dataSource !== 'url');
+            el('paste-input').classList.toggle('hidden', dataSource !== 'paste');
+            el('file-input').classList.toggle('hidden', dataSource !== 'file');
+            el('url-input').classList.toggle('hidden', dataSource !== 'url');
         }
 
         function selectFormat(element) {
-            document.querySelectorAll('.format-option').forEach(opt => opt.classList.remove('selected'));
+            document.querySelectorAll('.format-option').forEach(option => option.classList.remove('selected'));
             element.classList.add('selected');
             dataFormat = element.dataset.format;
-
-            document.getElementById('csv-options').classList.toggle('hidden', dataFormat !== 'csv');
+            el('csv-options').classList.toggle('hidden', dataFormat === 'json');
         }
 
         function loadSampleData() {
             google.script.run
-                .withSuccessHandler((sampleData) => {
-                    document.getElementById('data-input').value = sampleData.csv;
-                    showMessage('Sample CSV data loaded. You can now proceed to analyze it.', 'info');
+                .withSuccessHandler(sampleData => {
+                    el('data-input').value = dataFormat === 'json' ? sampleData.json : sampleData.csv;
+                    showMessage('Sample data loaded. Click Analyze to continue.', 'info');
                 })
-                .withFailureHandler(onError)
+                .withFailureHandler(onServerError)
                 .getSampleData();
         }
 
-        function isValidUrl(string) {
-            try {
-                new URL(string);
-                return true;
-            } catch (_) {
+        function readSelectedFile(input) {
+            const file = input.files && input.files[0];
+            uploadedFile = { name: '', text: '' };
+            if (!file) return;
+            if (file.size > MAX_FILE_BYTES) {
+                input.value = '';
+                showMessage('This file is larger than 10 MB. Split it into smaller files or import it from a URL.', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                uploadedFile = { name: file.name, text: String(reader.result || '') };
+                el('file-info').textContent = file.name + ' (' + formatBytes(file.size) + ') is ready. Click Analyze to continue.';
+            };
+            reader.onerror = () => showMessage('The file could not be read. Choose it again.', 'error');
+            reader.readAsText(file);
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' bytes';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+        }
+
+        function validateSource() {
+            if (dataSource === 'paste' && !el('data-input').value.trim()) {
+                showMessage('Paste your data first, or click Load Sample.', 'error');
                 return false;
             }
+            if (dataSource === 'file' && !uploadedFile.text.trim()) {
+                showMessage(uploadedFile.name ? 'The file is empty.' : 'Choose a file first.', 'error');
+                return false;
+            }
+            if (dataSource === 'url') {
+                if (!/^https?:\/\/\S+$/i.test(el('url-field').value.trim())) {
+                    showMessage('Enter a URL that starts with http:// or https://.', 'error');
+                    return false;
+                }
+                if (parseHeadersField() === null) return false;
+            }
+            return true;
+        }
+
+        /** Request headers typed as JSON; null (with a message) when they are not a JSON object. */
+        function parseHeadersField() {
+            const text = el('headers-field').value.trim();
+            if (!text) return {};
+            try {
+                const value = JSON.parse(text);
+                if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+            } catch (e) {
+                // reported below
+            }
+            showMessage('Request headers must be a JSON object, for example {"Authorization": "Bearer your-token"}.', 'error');
+            return null;
+        }
+
+        function sourceConfig() {
+            const config = {
+                source: dataSource,
+                dataType: dataFormat,
+                delimiter: el('delimiter-select').value,
+                hasHeaders: el('has-headers').checked,
+                decimalSeparator: el('decimal-select').value
+            };
+            if (dataSource === 'paste') {
+                config.rawData = el('data-input').value;
+            } else if (dataSource === 'file') {
+                config.rawData = uploadedFile.text;
+                config.fileName = uploadedFile.name;
+            } else {
+                config.url = el('url-field').value.trim();
+                config.headers = parseHeadersField() || {};
+            }
+            return config;
         }
 
         // Data Analysis
         function analyzeData() {
-            const config = {
-                source: dataSource,
-                dataType: dataFormat === 'auto' ? null : dataFormat,
-                hasHeaders: document.getElementById('has-headers').checked,
-                delimiter: document.getElementById('delimiter-select').value
-            };
-
-            if (dataSource === 'paste') {
-                config.rawData = document.getElementById('data-input').value;
-            } else if (dataSource === 'url') {
-                config.url = document.getElementById('url-field').value;
-                const headersText = document.getElementById('headers-field').value.trim();
-                if (headersText) {
-                    try {
-                        config.headers = JSON.parse(headersText);
-                    } catch (e) {
-                        showMessage('Invalid JSON format in headers field.', 'error');
-                        return;
-                    }
-                }
-            }
-
-            document.getElementById('analysis-loading').classList.remove('hidden');
-
-            const analyzeFunction = dataSource === 'url' ? 'importFromUrl' : 
-                (dataFormat === 'json' || (dataFormat === 'auto' && config.rawData.trim().startsWith('['))) ? 
-                'analyzeJsonData' : 'analyzeCsvData';
-
-            const analyzeParams = dataSource === 'url' ? [config] :
-                analyzeFunction === 'analyzeJsonData' ? [config.rawData] :
-                [config.rawData, config.hasHeaders, config.delimiter];
-
+            const config = sourceConfig();
+            setBusy(true);
+            showMessage('Analyzing data...', 'info', true);
             google.script.run
-                .withSuccessHandler(onDataAnalyzed)
-                .withFailureHandler(onError)
-                [analyzeFunction](...analyzeParams);
+                .withSuccessHandler(result => onDataAnalyzed(result, config))
+                .withFailureHandler(onServerError)
+                .analyzeData(config);
         }
 
-        function onDataAnalyzed(result) {
-            document.getElementById('analysis-loading').classList.add('hidden');
-
-            if (result.success) {
-                analysisResult = result;
-                renderAnalysisResults(result);
-                document.getElementById('analysis-results').classList.remove('hidden');
-                currentStep++;
-                updateWizardUI();
-            } else {
-                showMessage('Analysis failed: ' + result.error, 'error');
+        function onDataAnalyzed(result, config) {
+            setBusy(false);
+            if (!result || !result.success) {
+                showMessage((result && result.error) || 'The data could not be analyzed.', 'error');
+                return;
             }
+            clearMessage();
+            analysisResult = result;
+            analyzedSource = config;
+            renderAnalysisResults(result);
+            goToStep(2);
         }
 
         function renderAnalysisResults(result) {
-            // Update summary
-            document.getElementById('total-rows').textContent = result.totalRows;
-            document.getElementById('total-columns').textContent = result.columns.length;
-            document.getElementById('detected-format').textContent = result.jsonStructure ? 'JSON' : 'CSV';
-            document.getElementById('has-headers-detected').textContent = result.hasHeaders ? 'Yes' : 'No';
+            el('total-rows').textContent = result.totalRows.toLocaleString();
+            el('total-columns').textContent = result.columns.length;
+            el('detected-format').textContent = result.format === 'json' ? 'JSON' : 'CSV' + (result.delimiterLabel ? ', ' + result.delimiterLabel : '');
+            el('has-headers-detected').textContent = result.hasHeaders ? 'From the data' : 'Generated';
 
-            // Render columns analysis
-            const columnsContainer = document.getElementById('columns-analysis');
-            columnsContainer.innerHTML = result.columns.map(col => `
-                <div style="background: white; border: 1px solid #e8eaed; border-radius: 6px; padding: 8px; margin-bottom: 8px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <strong>${escapeHtml(col.name)}</strong>
-                        <span class="data-type-indicator type-${escapeHtml(col.dataType)}">${escapeHtml(col.dataType)}</span>
+            el('columns-analysis').innerHTML = result.columns.map(col => `
+                <div class="card" style="padding: 8px; margin-bottom: 8px;">
+                    <div class="mapping-header" style="margin-bottom: 4px;">
+                        <strong class="mapping-title">${escapeHtml(col.name)}</strong>
+                        <span class="data-type-indicator type-${escapeHtml(col.dataType)}">${escapeHtml(typeLabel(col.dataType))}</span>
                     </div>
-                    <div style="font-size: 11px; color: #5f6368;">
-                        ${escapeHtml(col.uniqueValues)} unique values • ${col.nullable ? 'Nullable' : 'Required'}
+                    <div class="muted" style="font-size: 11px;">
+                        ${escapeHtml(col.uniqueValues)} unique value${col.uniqueValues === 1 ? '' : 's'}${col.emptyCount ? ' • ' + escapeHtml(col.emptyCount) + ' empty' : ' • no empty values'}${col.sampled ? ' • first 1,000 rows checked' : ''}
                     </div>
-                    ${col.sampleValues.length > 0 ? `
-                        <div class="sample-data">
-                            Samples: ${escapeHtml(col.sampleValues.slice(0, 3).join(', '))}
-                        </div>
-                    ` : ''}
-                    ${col.errors.length > 0 ? `
-                        <div class="error-list">
-                            Issues: ${escapeHtml(col.errors.join(', '))}
-                        </div>
-                    ` : ''}
+                    ${col.sampleValues.length ? `<div class="sample-data">Samples: ${col.sampleValues.map(escapeHtml).join(', ')}</div>` : ''}
+                    ${col.issues.length ? `<div class="warning-list">${col.issues.map(escapeHtml).join('<br>')}</div>` : ''}
                 </div>
             `).join('');
 
-            // Render preview
-            renderDataPreview(result.sampleData);
+            renderDataPreview(result.headers, result.preview);
         }
 
-        function renderDataPreview(sampleData) {
-            const previewContainer = document.getElementById('data-preview');
-            
-            if (sampleData.length === 0) {
-                previewContainer.innerHTML = '<p style="color: #5f6368;">No preview data available.</p>';
+        function renderDataPreview(headers, rows) {
+            const previewContainer = el('data-preview');
+            if (!rows.length) {
+                previewContainer.innerHTML = '<p class="muted">No preview data available.</p>';
                 return;
             }
-
-            let html = '<table class="preview-table">';
-            
-            // Header row
-            if (sampleData.length > 0) {
-                html += '<tr>';
-                sampleData[0].forEach(cell => {
-                    html += `<th>${escapeHtml(cell)}</th>`;
-                });
-                html += '</tr>';
-            }
-
-            // Data rows (limit to 5)
-            sampleData.slice(1, 6).forEach(row => {
-                html += '<tr>';
-                row.forEach(cell => {
-                    html += `<td>${escapeHtml(cell)}</td>`;
-                });
-                html += '</tr>';
+            let html = '<table class="preview-table"><tr>';
+            headers.forEach(cell => {
+                html += '<th>' + escapeHtml(cell) + '</th>';
             });
+            html += '</tr>';
+            rows.forEach(row => {
+                html += '<tr>' + row.map(cell => '<td>' + escapeHtml(cell) + '</td>').join('') + '</tr>';
+            });
+            previewContainer.innerHTML = html + '</table>';
+        }
 
-            html += '</table>';
-            previewContainer.innerHTML = html;
+        function typeLabel(type) {
+            const match = TYPE_OPTIONS.find(option => option[0] === type);
+            return match ? match[1] : type;
         }
 
         // Column Mapping
         function setupColumnMappings() {
-            if (!analysisResult) return;
-
             columnMappings = analysisResult.columns.map(col => ({
                 id: ++mappingCounter,
                 sourceIndex: col.index,
@@ -1099,469 +630,485 @@
                 include: true,
                 required: false,
                 defaultValue: '',
-                // Transformation options
                 trim: col.dataType === 'text',
-                toLowerCase: false,
-                toUpperCase: false,
-                removeSpaces: false,
-                replacePattern: '',
-                replaceWith: '',
-                dateFormat: col.suggested?.format || 'yyyy-MM-dd'
+                textCase: 'none',
+                findText: '',
+                replaceText: '',
+                dateOrder: col.dateOrder || 'mdy',
+                dateFormat: 'yyyy-mm-dd'
             }));
-
+            mappingsForAnalysis = analysisResult;
             renderColumnMappings();
         }
 
         function renderColumnMappings() {
-            const container = document.getElementById('column-mappings');
-            container.innerHTML = columnMappings.map(mapping => createMappingHTML(mapping)).join('');
+            el('column-mappings').innerHTML = columnMappings.map(createMappingHTML).join('');
+        }
+
+        function optionsHtml(options, selected) {
+            return options.map(option =>
+                `<option value="${escapeHtml(option[0])}" ${option[0] === selected ? 'selected' : ''}>${escapeHtml(option[1])}</option>`).join('');
         }
 
         function createMappingHTML(mapping) {
-            const sourceCol = analysisResult.columns.find(c => c.index === mapping.sourceIndex);
-            
+            const fixed = mapping.sourceIndex < 0;
+            const sourceCol = fixed ? null : analysisResult.columns.find(col => col.index === mapping.sourceIndex);
+            const id = mapping.id;
+            const textual = mapping.dataType === 'text' || mapping.dataType === 'email';
             return `
-                <div class="column-mapping">
+                <div class="column-mapping ${mapping.include ? '' : 'excluded'}">
                     <div class="mapping-header">
-                        <div class="mapping-title">${escapeHtml(mapping.sourceName)}</div>
-                        <label class="checkbox-item">
-                            <input type="checkbox" class="checkbox" ${mapping.include ? 'checked' : ''} 
-                                   onchange="updateMappingInclude(${mapping.id}, this.checked)">
-                            Include
-                        </label>
+                        <div class="mapping-title">${fixed ? 'Fixed value column' : escapeHtml(mapping.sourceName)}</div>
+                        ${fixed ?
+                            `<button class="btn btn-danger btn-small" onclick="removeMapping(${id})">Remove</button>` :
+                            `<label class="checkbox-item"><input type="checkbox" class="checkbox" ${mapping.include ? 'checked' : ''} onchange="updateMapping(${id}, 'include', this.checked)"> Include</label>`}
                     </div>
-                    
+
                     <div class="mapping-controls">
                         <div>
-                            <label class="form-label">Target Name:</label>
-                            <input type="text" class="form-input" value="${escapeHtml(mapping.targetName)}"
-                                   onchange="updateMappingTarget(${mapping.id}, this.value)">
+                            <label class="form-label" for="target-${id}">Column name:</label>
+                            <input type="text" class="form-input" id="target-${id}" value="${escapeHtml(mapping.targetName)}" onchange="updateMapping(${id}, 'targetName', this.value)">
                         </div>
                         <div>
-                            <label class="form-label">Data Type:</label>
-                            <select class="form-select" onchange="updateMappingType(${mapping.id}, this.value)">
-                                <option value="text" ${mapping.dataType === 'text' ? 'selected' : ''}>Text</option>
-                                <option value="number" ${mapping.dataType === 'number' ? 'selected' : ''}>Number</option>
-                                <option value="integer" ${mapping.dataType === 'integer' ? 'selected' : ''}>Integer</option>
-                                <option value="date" ${mapping.dataType === 'date' ? 'selected' : ''}>Date</option>
-                                <option value="boolean" ${mapping.dataType === 'boolean' ? 'selected' : ''}>Boolean</option>
-                                <option value="email" ${mapping.dataType === 'email' ? 'selected' : ''}>Email</option>
-                                <option value="url" ${mapping.dataType === 'url' ? 'selected' : ''}>URL</option>
+                            <label class="form-label" for="type-${id}">Type:</label>
+                            <select class="form-select" id="type-${id}" onchange="updateMapping(${id}, 'dataType', this.value)">
+                                ${optionsHtml(TYPE_OPTIONS, mapping.dataType)}
                             </select>
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
-                        <label class="checkbox-item">
-                            <input type="checkbox" ${mapping.required ? 'checked' : ''} 
-                                   onchange="updateMappingRequired(${mapping.id}, this.checked)">
-                            Required field
-                        </label>
-                        <div>
-                            <input type="text" class="form-input" placeholder="Default value" value="${escapeHtml(mapping.defaultValue)}"
-                                   onchange="updateMappingDefault(${mapping.id}, this.value)">
-                        </div>
+                    <div class="mapping-controls" style="align-items: center;">
+                        ${fixed ? '<span class="muted">Same value in every row</span>' :
+                            `<label class="checkbox-item"><input type="checkbox" ${mapping.required ? 'checked' : ''} onchange="updateMapping(${id}, 'required', this.checked)"> Required field</label>`}
+                        <input type="text" class="form-input" placeholder="${fixed ? 'Value' : 'Default if empty'}" aria-label="${fixed ? 'Value' : 'Default value'}" value="${escapeHtml(mapping.defaultValue)}" onchange="updateMapping(${id}, 'defaultValue', this.value)">
                     </div>
 
-                    ${mapping.dataType === 'text' ? `
-                        <div style="margin-top: 8px; font-size: 11px;">
-                            <label class="checkbox-item">
-                                <input type="checkbox" ${mapping.trim ? 'checked' : ''} 
-                                       onchange="updateMappingOption(${mapping.id}, 'trim', this.checked)">
-                                Trim whitespace
-                            </label>
-                            <label class="checkbox-item">
-                                <input type="checkbox" ${mapping.toLowerCase ? 'checked' : ''} 
-                                       onchange="updateMappingOption(${mapping.id}, 'toLowerCase', this.checked)">
-                                Convert to lowercase
-                            </label>
+                    ${textual ? `
+                        <div class="mapping-controls" style="align-items: center; font-size: 11px;">
+                            <label class="checkbox-item"><input type="checkbox" ${mapping.trim ? 'checked' : ''} onchange="updateMapping(${id}, 'trim', this.checked)"> Trim whitespace</label>
+                            <select class="form-select" aria-label="Letter case" onchange="updateMapping(${id}, 'textCase', this.value)">
+                                ${optionsHtml([['none', 'Keep letter case'], ['lower', 'lowercase'], ['upper', 'UPPERCASE']], mapping.textCase)}
+                            </select>
                         </div>
                     ` : ''}
 
-                    ${sourceCol && sourceCol.errors.length > 0 ? `
-                        <div class="error-list">
-                            <strong>Detected Issues:</strong>
-                            <ul>
-                                ${sourceCol.errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')}
-                            </ul>
+                    ${mapping.dataType === 'date' ? `
+                        <div class="mapping-controls">
+                            <div>
+                                <label class="form-label" for="order-${id}">Dates in the data:</label>
+                                <select class="form-select" id="order-${id}" onchange="updateMapping(${id}, 'dateOrder', this.value)">
+                                    ${optionsHtml([['mdy', 'Month/Day/Year'], ['dmy', 'Day/Month/Year']], mapping.dateOrder)}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" for="format-${id}">Show as:</label>
+                                <select class="form-select" id="format-${id}" onchange="updateMapping(${id}, 'dateFormat', this.value)">
+                                    ${optionsHtml(DATE_FORMAT_OPTIONS, mapping.dateFormat)}
+                                </select>
+                            </div>
                         </div>
                     ` : ''}
+
+                    ${fixed ? '' : `
+                        <div class="mapping-controls" style="margin-bottom: 0;">
+                            <input type="text" class="form-input" placeholder="Find text" aria-label="Find text" value="${escapeHtml(mapping.findText)}" onchange="updateMapping(${id}, 'findText', this.value)">
+                            <input type="text" class="form-input" placeholder="Replace with" aria-label="Replace with" value="${escapeHtml(mapping.replaceText)}" onchange="updateMapping(${id}, 'replaceText', this.value)">
+                        </div>
+                    `}
+
+                    ${sourceCol && sourceCol.issues.length ? `<div class="warning-list">${sourceCol.issues.map(escapeHtml).join('<br>')}</div>` : ''}
                 </div>
             `;
         }
 
-        function updateMappingInclude(id, include) {
+        function updateMapping(id, field, value) {
             const mapping = columnMappings.find(m => m.id === id);
-            if (mapping) mapping.include = include;
+            if (!mapping) return;
+            mapping[field] = value;
+            if (field === 'dataType' || field === 'include') renderColumnMappings();
         }
 
-        function updateMappingTarget(id, target) {
-            const mapping = columnMappings.find(m => m.id === id);
-            if (mapping) mapping.targetName = target;
-        }
-
-        function updateMappingType(id, type) {
-            const mapping = columnMappings.find(m => m.id === id);
-            if (mapping) {
-                mapping.dataType = type;
-                renderColumnMappings(); // Re-render to show type-specific options
-            }
-        }
-
-        function updateMappingRequired(id, required) {
-            const mapping = columnMappings.find(m => m.id === id);
-            if (mapping) mapping.required = required;
-        }
-
-        function updateMappingDefault(id, defaultValue) {
-            const mapping = columnMappings.find(m => m.id === id);
-            if (mapping) mapping.defaultValue = defaultValue;
-        }
-
-        function updateMappingOption(id, option, value) {
-            const mapping = columnMappings.find(m => m.id === id);
-            if (mapping) mapping[option] = value;
+        function removeMapping(id) {
+            columnMappings = columnMappings.filter(m => m.id !== id);
+            renderColumnMappings();
         }
 
         function addColumnMapping() {
-            // Add a new custom mapping
-            const newMapping = {
+            columnMappings.push({
                 id: ++mappingCounter,
                 sourceIndex: -1,
-                sourceName: 'Custom Column',
-                targetName: 'Custom Column',
+                sourceName: '',
+                targetName: 'New column',
                 dataType: 'text',
                 include: true,
                 required: false,
                 defaultValue: '',
                 trim: true,
-                toLowerCase: false,
-                toUpperCase: false
-            };
-            
-            columnMappings.push(newMapping);
+                textCase: 'none',
+                findText: '',
+                replaceText: '',
+                dateOrder: 'mdy',
+                dateFormat: 'yyyy-mm-dd'
+            });
             renderColumnMappings();
         }
 
-        // Import Process
-        function dwBaseImportConfig() {
-            const config = {
-                source: dataSource,
-                dataType: dataFormat === 'auto' ? (analysisResult.jsonStructure ? 'json' : 'csv') : dataFormat,
-                hasHeaders: analysisResult.hasHeaders,
-                delimiter: document.getElementById('delimiter-select').value,
-                columnMappings: columnMappings.filter(m => m.include),
-                errorHandling: {
-                    onTransformError: document.getElementById('transform-error-handling').value,
-                    onRowError: document.getElementById('row-error-handling').value
-                },
-                startRow: parseInt(document.getElementById('start-row').value) || 1,
-                startCol: parseInt(document.getElementById('start-col').value) || 1,
-                clearSheet: document.getElementById('clear-sheet').checked,
-                includeHeaders: document.getElementById('include-headers').checked,
-                formatHeaders: document.getElementById('format-headers').checked,
-                autoResize: document.getElementById('auto-resize').checked
-            };
+        // Destination
+        function loadTargets() {
+            google.script.run
+                .withSuccessHandler(renderTargets)
+                .withFailureHandler(onServerError)
+                .getImportTargets();
+            const suggested = analyzedSource && analyzedSource.fileName ? analyzedSource.fileName.replace(/\.[^.]+$/, '') : '';
+            if (!el('new-sheet-name').value && suggested) el('new-sheet-name').value = suggested.slice(0, 90);
+            const isUrl = !!analyzedSource && analyzedSource.source === 'url';
+            el('job-fields').classList.toggle('hidden', !isUrl);
+            el('job-note').classList.toggle('hidden', isUrl);
+        }
 
-            if (dataSource === 'paste') {
-                config.rawData = document.getElementById('data-input').value;
-            } else if (dataSource === 'url') {
-                config.url = document.getElementById('url-field').value;
-                const headersText = document.getElementById('headers-field').value.trim();
-                if (headersText) {
-                    try {
-                        config.headers = JSON.parse(headersText);
-                    } catch (e) {
-                        showMessage('Invalid JSON format in headers field.', 'error');
+        function renderTargets(result) {
+            const select = el('target-sheet');
+            const previous = select.value;
+            const sheets = (result && result.sheets) || [];
+            select.textContent = '';
+            const newOption = document.createElement('option');
+            newOption.value = '';
+            newOption.textContent = 'New sheet';
+            select.appendChild(newOption);
+            sheets.forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                select.appendChild(option);
+            });
+            select.value = sheets.indexOf(previous) >= 0 ? previous : '';
+            onTargetChange();
+        }
+
+        function selectedMode() {
+            const checked = document.querySelector('input[name="write-mode"]:checked');
+            return checked ? checked.value : 'replace';
+        }
+
+        function onTargetChange() {
+            const existing = el('target-sheet').value !== '';
+            const incremental = el('incremental-enabled').checked;
+            el('new-sheet-group').classList.toggle('hidden', existing);
+            el('existing-sheet-group').classList.toggle('hidden', !existing || incremental);
+            el('cell-position').classList.toggle('hidden', !existing || incremental || selectedMode() !== 'cell');
+        }
+
+        function onIncrementalChange() {
+            el('incremental-options').classList.toggle('hidden', !el('incremental-enabled').checked);
+            el('incremental-result').innerHTML = '';
+            el('incremental-status').innerHTML = '';
+            onTargetChange();
+        }
+
+        function panelStatus(id, message, kind) {
+            el(id).innerHTML = message ? '<div class="dw-status dw-' + kind + '">' + escapeHtml(message) + '</div>' : '';
+        }
+
+        // Preview of an incremental import: what would be added and what is already there.
+        function previewIncremental() {
+            if (busy) return;
+            if (!analysisResult) {
+                panelStatus('incremental-status', 'Analyze the data first.', 'bad');
+                return;
+            }
+            const config = importConfig();
+            config.saveJob = null;
+            if (!config.incremental) {
+                panelStatus('incremental-status', 'Turn on incremental import first.', 'bad');
+                return;
+            }
+            setBusy(true);
+            panelStatus('incremental-status', 'Comparing with the destination...', 'info');
+            google.script.run
+                .withSuccessHandler(result => {
+                    setBusy(false);
+                    if (!result || !result.success) {
+                        panelStatus('incremental-status', (result && result.error) || 'The preview failed.', 'bad');
+                        el('incremental-result').innerHTML = '';
                         return;
                     }
-                }
-            }
+                    panelStatus('incremental-status',
+                        result.newRows + ' of ' + result.incomingRows + ' incoming row' + (result.incomingRows === 1 ? '' : 's') + ' would be added. ' +
+                        result.skippedExisting + ' already ' + (result.destinationExists ? 'in "' + result.sheetName + '"' : 'present') + ' and ' +
+                        result.skippedDuplicate + ' repeated within the source would be skipped. Key: ' + result.keyHeader + '.', 'ok');
+                    el('incremental-result').innerHTML = result.sample.map(row =>
+                        '<div class="dw-row">' + row.map(cell => escapeHtml(cell)).join(' | ') + '</div>').join('');
+                })
+                .withFailureHandler(onServerError)
+                .previewIncrementalImport(config);
+        }
 
+        // Mapping templates
+        function loadTemplates() {
+            google.script.run
+                .withSuccessHandler(result => {
+                    const picker = el('template-picker');
+                    const templates = result && result.success ? result.templates : [];
+                    picker.innerHTML = templates.length ?
+                        templates.map(t => '<option value="' + escapeHtml(t.id) + '">' + escapeHtml(t.name) + ' (' + escapeHtml(t.columns) + ' columns)</option>').join('') :
+                        '<option value="">No templates saved yet</option>';
+                    el('template-load-btn').disabled = !templates.length;
+                    el('template-delete-btn').disabled = !templates.length;
+                })
+                .withFailureHandler(error => panelStatus('template-status', (error && error.message) || 'Could not read the templates.', 'bad'))
+                .getColumnTemplates();
+        }
+
+        function saveTemplate() {
+            if (!analysisResult || !columnMappings.length) {
+                panelStatus('template-status', 'Analyze the data and set up the columns first.', 'bad');
+                return;
+            }
+            const name = el('template-name').value.trim();
+            if (!name) {
+                panelStatus('template-status', 'Give the template a name.', 'bad');
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(result => {
+                    panelStatus('template-status', result && result.success ? result.message : (result && result.error) || 'The template could not be saved.', result && result.success ? 'ok' : 'bad');
+                    if (result && result.success) loadTemplates();
+                })
+                .withFailureHandler(error => panelStatus('template-status', (error && error.message) || 'The template could not be saved.', 'bad'))
+                .saveColumnTemplate({
+                    name: name,
+                    description: el('template-description').value.trim(),
+                    mappings: columnMappings.map(m => ({
+                        sourceIndex: m.sourceIndex, sourceName: m.sourceName, targetName: m.targetName, include: m.include,
+                        dataType: m.dataType, required: m.required, defaultValue: m.defaultValue, trim: m.trim,
+                        textCase: m.textCase, findText: m.findText, replaceText: m.replaceText, dateOrder: m.dateOrder, dateFormat: m.dateFormat
+                    }))
+                });
+        }
+
+        function applyTemplate() {
+            const templateId = el('template-picker').value;
+            if (!templateId) {
+                panelStatus('template-status', 'Choose a template first.', 'bad');
+                return;
+            }
+            if (!analysisResult) {
+                panelStatus('template-status', 'Analyze the data first.', 'bad');
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(result => {
+                    if (!result || !result.success) {
+                        panelStatus('template-status', (result && result.error) || 'The template could not be applied.', 'bad');
+                        return;
+                    }
+                    columnMappings = result.mappings.map(m => Object.assign({ id: ++mappingCounter }, m));
+                    renderColumnMappings();
+                    const notes = [result.message];
+                    if (result.missingFromFile.length) notes.push('Not in this file: ' + result.missingFromFile.join(', ') + '.');
+                    panelStatus('template-status', notes.join(' '), result.missingFromFile.length ? 'info' : 'ok');
+                })
+                .withFailureHandler(error => panelStatus('template-status', (error && error.message) || 'The template could not be applied.', 'bad'))
+                .applyColumnTemplate({
+                    templateId: templateId,
+                    sourceColumns: analysisResult.columns.map(col => ({ name: col.name, index: col.index }))
+                });
+        }
+
+        function deleteTemplate() {
+            const templateId = el('template-picker').value;
+            if (!templateId) return;
+            google.script.run
+                .withSuccessHandler(result => {
+                    panelStatus('template-status', result && result.success ? result.message : (result && result.error) || 'The template could not be deleted.', result && result.success ? 'ok' : 'bad');
+                    loadTemplates();
+                })
+                .withFailureHandler(error => panelStatus('template-status', (error && error.message) || 'The template could not be deleted.', 'bad'))
+                .deleteColumnTemplate(templateId);
+        }
+
+        // Undo
+        function loadUndo() {
+            google.script.run
+                .withSuccessHandler(result => {
+                    const box = el('undo-list');
+                    if (!result || !result.success) {
+                        box.innerHTML = '<div class="dw-note">Could not read the undo history.</div>';
+                        return;
+                    }
+                    box.innerHTML = result.snapshots.length ? result.snapshots.map(snap =>
+                        '<div class="dw-undo-item"><strong>' + escapeHtml(snap.label) + '</strong><br>' +
+                        escapeHtml(snap.created) + ' &middot; ' + escapeHtml(snap.sheets.join(', ')) + '<br>' +
+                        (snap.restored ? 'Already undone.' : '<button class="btn btn-secondary btn-full" style="margin-top: 6px;" data-snapshot="' + escapeHtml(snap.id) + '" onclick="undoOne(this)">Undo this</button>') +
+                        '</div>').join('') : '<div class="dw-note">No undo points have been stored yet.</div>';
+                })
+                .withFailureHandler(error => panelStatus('undo-status', (error && error.message) || 'Could not read the undo history.', 'bad'))
+                .getUndoHistory();
+        }
+
+        function onUndone(result) {
+            panelStatus('undo-status', result && result.success ? result.message : (result && result.error) || 'The undo did not finish.', result && result.success ? 'ok' : 'bad');
+            loadUndo();
+            loadTargets();
+        }
+
+        function undoOne(button) {
+            google.script.run
+                .withSuccessHandler(onUndone)
+                .withFailureHandler(error => panelStatus('undo-status', (error && error.message) || 'The undo did not finish.', 'bad'))
+                .undoSnapshot(button.getAttribute('data-snapshot'));
+        }
+
+        function clearUndo() {
+            google.script.run
+                .withSuccessHandler(onUndone)
+                .withFailureHandler(error => panelStatus('undo-status', (error && error.message) || 'The history could not be cleared.', 'bad'))
+                .clearUndoHistory();
+        }
+
+        function undoLast() {
+            google.script.run
+                .withSuccessHandler(onUndone)
+                .withFailureHandler(error => panelStatus('undo-status', (error && error.message) || 'The undo did not finish.', 'bad'))
+                .undoLastOperation();
+        }
+
+
+        // Import Process
+        function importConfig() {
+            const config = Object.assign({}, analyzedSource);
+            config.dataType = analysisResult.format;
+            if (analysisResult.delimiter) config.delimiter = analysisResult.delimiter;
+            config.columnMappings = columnMappings.filter(m => m.include).map(m => ({
+                sourceIndex: m.sourceIndex,
+                sourceName: m.sourceName,
+                targetName: m.targetName,
+                dataType: m.dataType,
+                include: true,
+                required: m.required,
+                defaultValue: m.defaultValue,
+                trim: m.trim,
+                textCase: m.textCase,
+                findText: m.findText,
+                replaceText: m.replaceText,
+                dateOrder: m.dateOrder,
+                dateFormat: m.dateFormat
+            }));
+            if (el('incremental-enabled').checked) {
+                config.incremental = { enabled: true, keyColumn: el('incremental-key').value.trim() };
+            }
+            config.onValueError = el('value-error-handling').value;
+            config.includeHeaders = el('include-headers').checked;
+            config.formatHeaders = el('format-headers').checked;
+            config.autoResize = el('auto-resize').checked;
+            config.target = {
+                sheetName: el('target-sheet').value,
+                newSheetName: el('new-sheet-name').value.trim(),
+                mode: selectedMode(),
+                startRow: el('start-row').value,
+                startCol: el('start-col').value
+            };
+            const jobName = el('job-name').value.trim();
+            if (analyzedSource.source === 'url' && jobName) {
+                config.saveJob = { name: jobName, description: el('job-description').value.trim() };
+            }
             return config;
         }
 
         function startImport() {
-            const config = dwBaseImportConfig();
-
-            // Incremental import appends only rows whose key is not already present.
-            config.incremental = {
-                enabled: document.getElementById('dw-incremental-enabled').checked,
-                keyColumn: document.getElementById('dw-key-column').value.trim()
-            };
-
-            // Save as job if name provided
-            const jobName = document.getElementById('job-name').value.trim();
-            if (jobName) {
-                config.name = jobName;
-                config.description = document.getElementById('job-description').value.trim();
+            if (busy) return;
+            if (!analysisResult) {
+                showMessage('Analyze the data first.', 'error');
+                return;
             }
-
-            document.getElementById('import-loading').classList.remove('hidden');
-            document.getElementById('import-btn').disabled = true;
-
+            clearMessage();
+            const config = importConfig();
+            setBusy(true);
+            el('import-loading').classList.remove('hidden');
+            el('import-results').classList.add('hidden');
             google.script.run
                 .withSuccessHandler(onImportComplete)
-                .withFailureHandler(onError)
+                .withFailureHandler(onServerError)
                 .processAndImportData(config);
         }
 
         function onImportComplete(result) {
-            document.getElementById('import-loading').classList.add('hidden');
-            document.getElementById('import-btn').disabled = false;
-
-            if (result.success) {
-                document.getElementById('import-success').textContent = 
-                    `Import completed! ${result.rowsImported} rows imported to ${result.sheetName}.`;
-                document.getElementById('import-results').classList.remove('hidden');
-                
-                if (result.errors && result.errors.length > 0) {
-                    const errorHtml = `
-                        <strong>Warnings (${result.errors.length}):</strong>
-                        <ul>
-                            ${result.errors.slice(0, 10).map(error => `<li>Row ${escapeHtml(error.row)}: ${escapeHtml(error.errors.join(', '))}</li>`).join('')}
-                            ${result.errors.length > 10 ? `<li>... and ${result.errors.length - 10} more</li>` : ''}
-                        </ul>
-                    `;
-                    document.getElementById('import-errors').innerHTML = errorHtml;
-                    document.getElementById('import-errors').classList.remove('hidden');
-                }
-            } else {
-                showMessage('Import failed: ' + result.error, 'error');
+            setBusy(false);
+            el('import-loading').classList.add('hidden');
+            if (!result || !result.success) {
+                showMessage('Import failed: ' + ((result && result.error) || 'unknown error'), 'error');
+                return;
             }
+            el('import-success').textContent = result.message;
+            const warnings = el('import-warnings');
+            const warningList = result.warnings || [];
+            warnings.innerHTML = warningList.length ?
+                '<strong>Warnings:</strong><ul>' + warningList.map(w => '<li>' + escapeHtml(w) + '</li>').join('') + '</ul>' : '';
+            warnings.classList.toggle('hidden', !warningList.length);
+            const errors = el('import-errors');
+            if (result.errors && result.errors.length) {
+                const more = result.errorCount - result.errors.length;
+                errors.innerHTML = '<strong>' + escapeHtml(result.errorCount) + ' value' + (result.errorCount === 1 ? '' : 's') + ' could not be converted' +
+                    (result.skippedRows ? ' (' + escapeHtml(result.skippedRows) + ' row' + (result.skippedRows === 1 ? '' : 's') + ' skipped)' : '') + ':</strong><ul>' +
+                    result.errors.map(e => '<li>' + escapeHtml(e) + '</li>').join('') +
+                    (more > 0 ? '<li>... and ' + escapeHtml(more) + ' more</li>' : '') + '</ul>';
+                errors.classList.remove('hidden');
+            } else {
+                errors.innerHTML = '';
+                errors.classList.add('hidden');
+            }
+            const undo = el('import-undo');
+            if (result.undoAvailable) {
+                undo.innerHTML = '<div class="dw-note" style="margin-top: 8px;">To reverse this import, use Undo above or Extensions &gt; DataWrangler &gt; Undo Last Import.</div>';
+            } else if (result.undoUnavailableReason) {
+                undo.innerHTML = '<div class="dw-note" style="margin-top: 8px;">No undo point was stored: ' + escapeHtml(result.undoUnavailableReason) + '</div>';
+            } else {
+                undo.innerHTML = '';
+            }
+            undo.classList.toggle('hidden', !undo.innerHTML);
+            el('import-results').classList.remove('hidden');
+            el('import-results').scrollIntoView({ block: 'nearest' });
+            loadTargets();
+            loadUndo();
+        }
+
+        function startNewImport() {
+            analysisResult = null;
+            analyzedSource = null;
+            mappingsForAnalysis = null;
+            columnMappings = [];
+            el('import-results').classList.add('hidden');
+            el('job-name').value = '';
+            el('job-description').value = '';
+            clearMessage();
+            goToStep(1);
         }
 
         // Utility Functions
-        function showMessage(message, type) {
-            const statusDiv = document.getElementById('status-message');
-            statusDiv.innerHTML = `<div class="${type}">${escapeHtml(message)}</div>`;
-            setTimeout(() => {
-                statusDiv.innerHTML = '';
-            }, 5000);
+        function showMessage(message, type, persistent) {
+            const statusDiv = el('status-message');
+            const cssClass = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            statusDiv.innerHTML = '<div class="' + cssClass + '">' + escapeHtml(message) + '</div>';
+            if (messageTimer) clearTimeout(messageTimer);
+            messageTimer = type === 'error' || persistent ? null : setTimeout(clearMessage, 6000);
+            statusDiv.scrollIntoView({ block: 'nearest' });
         }
 
-        function onError(error) {
-            console.error('Error:', error);
-            showMessage('An error occurred: ' + error.toString(), 'error');
-            
-            // Hide any loading indicators
-            document.querySelectorAll('.loading').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.btn').forEach(btn => btn.disabled = false);
+        function clearMessage() {
+            if (messageTimer) clearTimeout(messageTimer);
+            messageTimer = null;
+            el('status-message').innerHTML = '';
         }
 
-        // Initialize
-        document.addEventListener('DOMContentLoaded', function() {
-            updateWizardUI();
-        });
-    </script>
-
-    <script>
-        // Mapping templates, incremental import and undo.
-        // Every server value below is escaped with the page's escapeHtml helper.
-        function dwLoadTemplates() {
-            google.script.run.withSuccessHandler(dwOnTemplates).withFailureHandler(dwOnError).getColumnTemplates();
+        function onServerError(error) {
+            setBusy(false);
+            el('import-loading').classList.add('hidden');
+            showMessage((error && error.message) || String(error), 'error');
         }
 
-        function dwOnTemplates(result) {
-            var picker = document.getElementById('dw-template-picker');
-            if (!picker || !result) return;
-            var list = result.templates || [];
-            var html = '<option value="">No template selected</option>';
-            for (var i = 0; i < list.length; i++) {
-                html += '<option value="' + escapeHtml(list[i].id) + '">' + escapeHtml(list[i].name) +
-                    ' (' + escapeHtml(String(list[i].mappings.length)) + ' columns)</option>';
-            }
-            picker.innerHTML = html;
-        }
-
-        function dwSaveTemplate() {
-            var name = document.getElementById('dw-template-name').value.trim();
-            if (!name) { dwStatus('dw-template-status', 'Give the template a name first.', 'dw-bad'); return; }
-            if (!columnMappings || !columnMappings.length) {
-                dwStatus('dw-template-status', 'Analyse a file and set up the column mappings first.', 'dw-bad');
-                return;
-            }
-            dwStatus('dw-template-status', 'Saving.', 'dw-info');
-            google.script.run.withSuccessHandler(function (result) {
-                if (!result || !result.success) {
-                    dwStatus('dw-template-status', result ? result.error : 'Save failed.', 'dw-bad');
-                    return;
-                }
-                dwStatus('dw-template-status', result.message, 'dw-ok');
-                dwLoadTemplates();
-            }).withFailureHandler(dwOnError).saveColumnTemplate({
-                name: name,
-                description: document.getElementById('dw-template-description').value.trim(),
-                mappings: columnMappings
-            });
-        }
-
-        function dwDeleteTemplate() {
-            var id = document.getElementById('dw-template-picker').value;
-            if (!id) { dwStatus('dw-template-status', 'Choose a template to delete.', 'dw-bad'); return; }
-            google.script.run.withSuccessHandler(function (result) {
-                if (!result || !result.success) {
-                    dwStatus('dw-template-status', result ? result.error : 'Delete failed.', 'dw-bad');
-                    return;
-                }
-                dwStatus('dw-template-status', result.message, 'dw-ok');
-                dwLoadTemplates();
-            }).withFailureHandler(dwOnError).deleteColumnTemplate(id);
-        }
-
-        function dwApplyTemplate() {
-            var id = document.getElementById('dw-template-picker').value;
-            if (!id) { dwStatus('dw-template-status', 'Choose a template to load.', 'dw-bad'); return; }
-            if (!analysisResult || !analysisResult.columns) {
-                dwStatus('dw-template-status', 'Analyse a file first, so there are columns to map onto.', 'dw-bad');
-                return;
-            }
-            var columns = analysisResult.columns.map(function (col) {
-                return { name: col.name, index: col.index };
-            });
-            google.script.run.withSuccessHandler(dwOnTemplateApplied).withFailureHandler(dwOnError)
-                .applyColumnTemplate({ templateId: id, sourceColumns: columns });
-        }
-
-        function dwOnTemplateApplied(result) {
-            if (!result || !result.success) {
-                dwStatus('dw-template-status', result ? result.error : 'Could not load that template.', 'dw-bad');
-                return;
-            }
-            columnMappings = result.mappings.map(function (mapping) {
-                return {
-                    id: ++mappingCounter,
-                    sourceIndex: mapping.sourceIndex,
-                    sourceName: mapping.sourceName,
-                    targetName: mapping.targetName,
-                    dataType: mapping.dataType,
-                    include: mapping.include,
-                    required: false,
-                    defaultValue: mapping.defaultValue,
-                    trim: mapping.transformation === 'trim',
-                    toLowerCase: mapping.transformation === 'lowercase',
-                    toUpperCase: mapping.transformation === 'uppercase',
-                    removeSpaces: false,
-                    replacePattern: '',
-                    replaceWith: '',
-                    dateFormat: 'yyyy-MM-dd'
-                };
-            });
-            renderColumnMappings();
-
-            var message = result.message;
-            if (result.missingFromFile.length) {
-                message += ' Not in this file: ' + result.missingFromFile.join(', ') + '.';
-            }
-            if (result.unmappedInFile.length) {
-                message += ' In this file but not in the template: ' + result.unmappedInFile.join(', ') + '.';
-            }
-            dwStatus('dw-template-status', message, 'dw-ok');
-        }
-
-        function dwToggleIncremental() {
-            var on = document.getElementById('dw-incremental-enabled').checked;
-            document.getElementById('dw-incremental-options').style.display = on ? 'block' : 'none';
-            var clearBox = document.getElementById('clear-sheet');
-            if (on && clearBox) clearBox.checked = false;
-        }
-
-        function dwIncrementalConfig() {
-            var config = dwBaseImportConfig();
-            config.incremental = {
-                enabled: document.getElementById('dw-incremental-enabled').checked,
-                keyColumn: document.getElementById('dw-key-column').value.trim()
-            };
-            return config;
-        }
-
-        function dwPreviewIncremental() {
-            if (!analysisResult || !analysisResult.success) {
-                dwStatus('dw-incremental-status', 'Analyse a file first.', 'dw-bad');
-                return;
-            }
-            if (!document.getElementById('dw-key-column').value.trim()) {
-                dwStatus('dw-incremental-status', 'Name the key column that identifies a row.', 'dw-bad');
-                return;
-            }
-            dwStatus('dw-incremental-status', 'Comparing against the destination sheet. Nothing is being written.', 'dw-info');
-            google.script.run.withSuccessHandler(dwOnIncrementalPreview).withFailureHandler(dwOnError)
-                .previewIncrementalImport(dwIncrementalConfig());
-        }
-
-        function dwOnIncrementalPreview(result) {
-            var box = document.getElementById('dw-incremental-result');
-            if (!result || !result.success) {
-                dwStatus('dw-incremental-status', result ? result.error : 'Preview failed.', 'dw-bad');
-                if (box) box.innerHTML = '';
-                return;
-            }
-            var html = '<div class="dw-row"><strong>' + escapeHtml(String(result.newRows)) + '</strong> new row(s) would be added to ' +
-                escapeHtml(result.sheetName) + '. ' + escapeHtml(String(result.skippedExisting)) + ' already present, ' +
-                escapeHtml(String(result.skippedDuplicate)) + ' repeated inside the source. Key: ' +
-                escapeHtml(result.keyHeader) + ', matched against ' + escapeHtml(String(result.existingKeys)) + ' existing value(s).</div>';
-            html += '<div class="dw-scroll">';
-            for (var i = 0; i < result.sample.length; i++) {
-                html += '<div class="dw-row">' + escapeHtml(result.sample[i].join('  |  ')) + '</div>';
-            }
-            html += '</div>';
-            if (box) box.innerHTML = html;
-            dwStatus('dw-incremental-status', 'Preview only. Nothing has been imported.', 'dw-info');
-        }
-
-        function dwLoadUndo() {
-            google.script.run.withSuccessHandler(dwOnUndoHistory).withFailureHandler(dwOnError).getUndoHistory();
-        }
-
-        function dwOnUndoHistory(result) {
-            var box = document.getElementById('dw-undo-list');
-            if (!box) return;
-            if (!result || !result.success) { box.innerHTML = '<div class="dw-note">Could not read the undo history.</div>'; return; }
-            if (!result.snapshots.length) { box.innerHTML = '<div class="dw-note">No undo points have been stored yet.</div>'; return; }
-            var html = '';
-            for (var i = 0; i < result.snapshots.length; i++) {
-                var snap = result.snapshots[i];
-                html += '<div class="dw-row"><strong>' + escapeHtml(snap.label) + '</strong><br>' +
-                    escapeHtml(snap.created) + ' &middot; ' + escapeHtml(snap.sheets.join(', ')) +
-                    (snap.restored ? '<br>Already restored.'
-                        : '<br><button class="btn btn-secondary" onclick="dwUndoOne(this)" data-snapshot="' + escapeHtml(snap.id) + '">Undo this</button>') +
-                    '</div>';
-            }
-            box.innerHTML = html;
-        }
-
-        function dwUndoOne(button) {
-            google.script.run.withSuccessHandler(dwOnUndone).withFailureHandler(dwOnError)
-                .undoSnapshot(button.getAttribute('data-snapshot'));
-        }
-
-        function dwUndoLast() {
-            google.script.run.withSuccessHandler(dwOnUndone).withFailureHandler(dwOnError).undoLastOperation();
-        }
-
-        function dwOnUndone(result) {
-            if (!result || !result.success) {
-                showMessage(result ? (result.error || 'Undo failed.') : 'Undo failed.', 'error');
-                return;
-            }
-            showMessage(result.message || 'Restored.', 'success');
-            dwLoadUndo();
-        }
-
-        function dwOnError(error) {
-            showMessage(error && error.message ? error.message : String(error), 'error');
-        }
-
-        function dwStatus(id, message, kind) {
-            var box = document.getElementById(id);
-            if (box) box.innerHTML = '<div class="dw-status ' + kind + '">' + escapeHtml(message) + '</div>';
-        }
-
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', dwLoadTemplates);
-        } else {
-            dwLoadTemplates();
-        }
+        updateWizardUI();
+        loadTemplates();
+        loadUndo();
     </script>
 </body>
 </html>

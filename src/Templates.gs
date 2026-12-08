@@ -1,136 +1,91 @@
 /**
- * DataWrangler — reusable column-mapping templates and incremental import.
+ * DataWrangler — reusable column-mapping templates.
  *
- * Two things that turn a one-off import into something you can run every week:
+ * A mapping saved under a name turns a one-off import into something you can repeat: re-importing
+ * next month's export means picking the template, not rebuilding twelve column mappings by hand.
+ * A template matches on the SOURCE COLUMN NAME, so a file whose columns moved still maps
+ * correctly, and anything that no longer lines up is reported rather than silently dropped.
  *
- *   • A mapping saved under a name. Re-importing next month's export means
- *     picking the template, not rebuilding twelve column mappings by hand. The
- *     template matches on the SOURCE COLUMN NAME, so a file whose columns moved
- *     still maps correctly, and anything that no longer matches is reported
- *     rather than silently dropped.
- *
- *   • Incremental import. The importer appends only rows whose key column value
- *     is not already in the destination, so running the same import twice does
- *     not double the data.
+ * Every template is stored in a property of its own (a property holds at most 9 KB, so one
+ * property for all templates would stop saving after a handful of wide mappings).
  */
 
-var DW_TEMPLATES_KEY = 'DW_COLUMN_TEMPLATES';
-var DW_MAX_TEMPLATES = 50;
-
-/* ------------------------------------------------------- mapping templates */
+const TEMPLATE_PREFIX_ = 'DW_TPL_';
+const MAX_TEMPLATES_ = 50;
 
 /**
- * The saved mapping templates. Zero-argument and never throws.
+ * The saved mapping templates, by name. Never throws.
  */
 function getColumnTemplates() {
   try {
-    var stored = PropertiesService.getDocumentProperties().getProperty(DW_TEMPLATES_KEY);
-    var templates = stored ? JSON.parse(stored) : [];
+    const timeZone = spreadsheetTimeZone_();
+    const templates = listTemplates_().map(template => ({
+      id: template.id,
+      name: template.name,
+      description: template.description || '',
+      columns: template.mappings.length,
+      updatedText: template.updated ? Utilities.formatDate(new Date(template.updated), timeZone, 'yyyy-MM-dd HH:mm') : ''
+    }));
+    templates.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
     return { success: true, templates: templates };
   } catch (error) {
-    return { success: false, error: error.toString(), templates: [] };
+    return { success: false, error: errorMessage_(error), templates: [] };
   }
 }
 
 /**
- * Saves (or replaces) a named mapping template.
- * template = { id?, name, description?, mappings: [...] }
+ * Saves (or replaces, when the name is already used) a named mapping template.
+ * template = { name, description?, mappings: [column mapping as the wizard holds it] }
  */
 function saveColumnTemplate(template) {
-  try {
-    if (!template || !template.name || !String(template.name).trim()) {
-      return { success: false, error: 'Give the template a name.' };
+  return respond_(() => withDocumentLock_(() => {
+    template = template || {};
+    const name = String(template.name === undefined || template.name === null ? '' : template.name).trim();
+    if (!name) throw userError_('Give the template a name.');
+    if (name.length > 60) throw userError_('Template names can be at most 60 characters long.');
+    if (!Array.isArray(template.mappings) || !template.mappings.length) {
+      throw userError_('There are no column mappings to save yet. Analyze the data and set up the columns first.');
     }
-    if (!template.mappings || !template.mappings.length) {
-      return { success: false, error: 'There are no column mappings to save yet.' };
-    }
+    if (template.mappings.length > 200) throw userError_('A template can hold at most 200 columns.');
 
-    var properties = PropertiesService.getDocumentProperties();
-    var stored = properties.getProperty(DW_TEMPLATES_KEY);
-    var templates = stored ? JSON.parse(stored) : [];
-
-    var name = String(template.name).trim();
-    var record = {
-      id: template.id || dwNextTemplateId_(),
+    const now = new Date().toISOString();
+    const record = {
+      id: Utilities.getUuid(),
       name: name,
-      description: template.description ? String(template.description) : '',
-      created: template.created || new Date().toISOString(),
-      updated: new Date().toISOString(),
-      mappings: template.mappings.map(function (mapping) {
-        return {
-          sourceName: String(mapping.sourceName || ''),
-          sourceIndex: Number(mapping.sourceIndex || 0),
-          targetName: String(mapping.targetName || mapping.sourceName || ''),
-          include: mapping.include !== false,
-          dataType: mapping.dataType || 'text',
-          transformation: mapping.transformation || 'none',
-          defaultValue: mapping.defaultValue === undefined ? '' : mapping.defaultValue
-        };
-      })
+      description: truncate_(String(template.description || '').trim(), 200),
+      created: now,
+      updated: now,
+      mappings: template.mappings.map(templateMapping_)
     };
+    checkStoredSize_(record, 'This mapping has too many columns or options to be saved as a template.');
 
-    var replaced = false;
-    for (var i = 0; i < templates.length; i++) {
-      if (templates[i].id === record.id || templates[i].name === name) {
-        record.id = templates[i].id;
-        record.created = templates[i].created || record.created;
-        templates[i] = record;
-        replaced = true;
-        break;
-      }
+    const existing = listTemplates_();
+    const same = existing.filter(item => item.name.toLowerCase() === name.toLowerCase())[0];
+    if (same) {
+      record.id = same.id;
+      record.created = same.created;
+    } else if (existing.length >= MAX_TEMPLATES_) {
+      throw userError_('You can keep at most ' + MAX_TEMPLATES_ + ' templates. Delete one first.');
     }
-    if (!replaced) templates.push(record);
-
-    if (templates.length > DW_MAX_TEMPLATES) {
-      templates = templates.slice(templates.length - DW_MAX_TEMPLATES);
-    }
-
-    properties.setProperty(DW_TEMPLATES_KEY, JSON.stringify(templates));
+    PropertiesService.getDocumentProperties().setProperty(TEMPLATE_PREFIX_ + record.id, JSON.stringify(record));
 
     return {
       success: true,
       templateId: record.id,
-      replaced: replaced,
-      message: (replaced ? 'Updated' : 'Saved') + ' mapping template "' + name + '".'
+      replaced: !!same,
+      message: (same ? 'Updated' : 'Saved') + ' mapping template "' + name + '".'
     };
-
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
-}
-
-/**
- * Template IDs come from a document counter, so an ID is never reissued after a
- * template is deleted.
- */
-function dwNextTemplateId_() {
-  var properties = PropertiesService.getDocumentProperties();
-  var next = parseInt(properties.getProperty('DW_TEMPLATE_SEQ') || '0', 10) + 1;
-  properties.setProperty('DW_TEMPLATE_SEQ', String(next));
-  return 'TPL-' + next;
+  }));
 }
 
 function deleteColumnTemplate(templateId) {
-  try {
-    var properties = PropertiesService.getDocumentProperties();
-    var stored = properties.getProperty(DW_TEMPLATES_KEY);
-    var templates = stored ? JSON.parse(stored) : [];
-    var kept = [];
-    var removed = 0;
-
-    for (var i = 0; i < templates.length; i++) {
-      if (templates[i].id === templateId) { removed++; continue; }
-      kept.push(templates[i]);
-    }
-
-    if (!removed) return { success: false, error: 'That template no longer exists.' };
-
-    properties.setProperty(DW_TEMPLATES_KEY, JSON.stringify(kept));
-    return { success: true, message: 'Template deleted.' };
-
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
+  return respond_(() => withDocumentLock_(() => {
+    const properties = PropertiesService.getDocumentProperties();
+    const template = readTemplate_(templateId);
+    if (!template) throw userError_('That template no longer exists.');
+    properties.deleteProperty(TEMPLATE_PREFIX_ + template.id);
+    return { success: true, message: 'Template "' + template.name + '" deleted.' };
+  }));
 }
 
 /**
@@ -138,219 +93,92 @@ function deleteColumnTemplate(templateId) {
  *
  * request = { templateId, sourceColumns: [{ name, index }] }
  *
- * Returns the mappings to load into the wizard, plus an honest account of what
- * did not line up: template columns missing from this file, and file columns the
- * template says nothing about.
+ * Returns the mappings to load into the wizard, one per column of the file (a column the template
+ * does not mention comes back excluded), plus an account of what did not line up: template columns
+ * missing from this file and file columns the template says nothing about.
  */
 function applyColumnTemplate(request) {
-  try {
-    if (!request || !request.templateId) {
-      return { success: false, error: 'Choose a template first.' };
-    }
+  return respond_(() => {
+    request = request || {};
+    const template = request.templateId ? readTemplate_(request.templateId) : null;
+    if (!request.templateId) throw userError_('Choose a template first.');
+    if (!template) throw userError_('That template no longer exists.');
 
-    var stored = PropertiesService.getDocumentProperties().getProperty(DW_TEMPLATES_KEY);
-    var templates = stored ? JSON.parse(stored) : [];
-    var template = null;
-    var i;
+    const sourceColumns = Array.isArray(request.sourceColumns) ? request.sourceColumns : [];
+    const free = sourceColumns.map(column => ({ name: String(column.name), index: Number(column.index), used: false }));
+    const matched = [];
+    const missing = [];
 
-    for (i = 0; i < templates.length; i++) {
-      if (templates[i].id === request.templateId) { template = templates[i]; break; }
-    }
-    if (!template) return { success: false, error: 'That template no longer exists.' };
-
-    var sourceColumns = request.sourceColumns || [];
-    var byName = {};
-    for (i = 0; i < sourceColumns.length; i++) {
-      byName[dwNormaliseHeader_(sourceColumns[i].name)] = sourceColumns[i];
-    }
-
-    var mappings = [];
-    var missing = [];
-    var used = {};
-
-    for (i = 0; i < template.mappings.length; i++) {
-      var saved = template.mappings[i];
-      var match = byName[dwNormaliseHeader_(saved.sourceName)];
-
+    const fixedColumns = template.mappings.filter(saved => saved.sourceIndex < 0);
+    template.mappings.filter(saved => saved.sourceIndex >= 0).forEach(saved => {
+      const wanted = normalizeKey_(saved.sourceName);
+      const match = free.filter(column => !column.used && normalizeKey_(column.name) === wanted)[0];
       if (!match) {
         missing.push(saved.sourceName);
-        continue;
+        return;
       }
+      match.used = true;
+      matched.push(Object.assign({}, saved, { sourceName: match.name, sourceIndex: match.index, include: saved.include !== false }));
+    });
 
-      used[match.name] = true;
-      mappings.push({
-        sourceName: match.name,
-        sourceIndex: match.index,
-        targetName: saved.targetName,
-        include: saved.include,
-        dataType: saved.dataType,
-        transformation: saved.transformation,
-        defaultValue: saved.defaultValue
-      });
-    }
-
-    var unmapped = [];
-    for (i = 0; i < sourceColumns.length; i++) {
-      if (!used[sourceColumns[i].name]) unmapped.push(sourceColumns[i].name);
-    }
+    const unmapped = free.filter(column => !column.used);
+    const matchedColumns = matched.length;
+    // File order, so the mapping list reads like the file; columns the template does not know stay
+    // visible but excluded.
+    const mappings = sourceColumns.map(column => {
+      const found = matched.filter(item => item.sourceIndex === Number(column.index))[0];
+      return found || {
+        sourceName: String(column.name), sourceIndex: Number(column.index), targetName: String(column.name),
+        include: false, dataType: 'text', required: false, defaultValue: '', trim: false, textCase: 'none',
+        findText: '', replaceText: '', dateOrder: 'mdy', dateFormat: 'yyyy-mm-dd'
+      };
+    }).concat(fixedColumns);
 
     return {
       success: true,
       templateName: template.name,
       mappings: mappings,
+      matched: matchedColumns,
       missingFromFile: missing,
-      unmappedInFile: unmapped,
-      message: 'Applied "' + template.name + '": ' + mappings.length + ' of ' +
-        template.mappings.length + ' saved columns matched this file.'
+      unmappedInFile: unmapped.map(column => column.name),
+      message: 'Applied "' + template.name + '": ' + matchedColumns + ' of ' + (template.mappings.length - fixedColumns.length) +
+        ' saved columns matched this file.' +
+        (unmapped.length ? ' ' + plural_(unmapped.length, 'column') + ' of the file ' + (unmapped.length === 1 ? 'is' : 'are') + ' not in the template and ' + (unmapped.length === 1 ? 'is' : 'are') + ' excluded.' : '')
     };
-
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
+  });
 }
 
-function dwNormaliseHeader_(name) {
-  return String(name === undefined || name === null ? '' : name)
-    .trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-/* ----------------------------------------------------- incremental import */
-
-/**
- * Resolves which column of the incoming table holds the key.
- * Accepts a 1-based position or a header name.
- */
-function dwResolveKeyIndex_(data, config) {
-  var incremental = config.incremental || {};
-  var key = incremental.keyColumn;
-
-  if (key === undefined || key === null || key === '') {
-    throw new Error('Choose the key column that identifies a row before running an incremental import.');
-  }
-
-  var asNumber = Number(key);
-  if (!isNaN(asNumber) && String(asNumber) === String(key).trim() && asNumber >= 1) {
-    if (asNumber > data[0].length) {
-      throw new Error('Key column ' + asNumber + ' is beyond the ' + data[0].length + ' columns being imported.');
-    }
-    return asNumber - 1;
-  }
-
-  if (!config.includeHeaders) {
-    throw new Error('A key column can only be chosen by name when the import includes a header row.');
-  }
-
-  var wanted = dwNormaliseHeader_(key);
-  for (var i = 0; i < data[0].length; i++) {
-    if (dwNormaliseHeader_(data[0][i]) === wanted) return i;
-  }
-  throw new Error('No imported column is named "' + key + '".');
-}
-
-function dwKeyText_(value) {
-  if (value === null || value === undefined) return '';
-  if (dataOpsIsDate_(value)) return String(value.getTime());
-  return String(value).trim().toLowerCase();
-}
-
-/**
- * Drops the rows whose key is already in the destination sheet, and any repeat
- * of a key inside the incoming batch itself.
- *
- * Returns { header, rows, skippedExisting, skippedDuplicate, keyColumn, existingKeys }.
- */
-function dwFilterNewRows_(sheet, data, config, startColumn) {
-  var keyIndex = dwResolveKeyIndex_(data, config);
-  var header = config.includeHeaders ? data[0] : null;
-  var body = config.includeHeaders ? data.slice(1) : data.slice(0);
-
-  var existing = {};
-  var existingCount = 0;
-  var sheetKeyColumn = startColumn + keyIndex;
-  var lastRow = sheet.getLastRow();
-
-  if (lastRow > 0 && sheetKeyColumn <= Math.max(sheet.getLastColumn(), sheetKeyColumn)) {
-    // One read of the destination key column, not one lookup per incoming row.
-    var existingValues = sheet.getRange(1, sheetKeyColumn, lastRow, 1).getValues();
-    for (var e = 0; e < existingValues.length; e++) {
-      var text = dwKeyText_(existingValues[e][0]);
-      if (!text) continue;
-      if (!existing[text]) { existing[text] = true; existingCount++; }
-    }
-  }
-
-  var seen = {};
-  var kept = [];
-  var skippedExisting = 0;
-  var skippedDuplicate = 0;
-
-  for (var i = 0; i < body.length; i++) {
-    var key = dwKeyText_(body[i][keyIndex]);
-    if (!key) { kept.push(body[i]); continue; }
-    if (existing[key]) { skippedExisting++; continue; }
-    if (seen[key]) { skippedDuplicate++; continue; }
-    seen[key] = true;
-    kept.push(body[i]);
-  }
-
+/** One column mapping as stored in a template: validated, with every option kept. */
+function templateMapping_(mapping) {
+  mapping = mapping || {};
+  const sourceIndex = Number(mapping.sourceIndex);
   return {
-    header: header,
-    rows: kept,
-    keyColumn: keyIndex + 1,
-    keyHeader: header ? String(header[keyIndex]) : 'column ' + (keyIndex + 1),
-    skippedExisting: skippedExisting,
-    skippedDuplicate: skippedDuplicate,
-    existingKeys: existingCount
+    sourceName: truncate_(String(mapping.sourceName === undefined || mapping.sourceName === null ? '' : mapping.sourceName), 200),
+    sourceIndex: Number.isInteger(sourceIndex) && sourceIndex >= -1 ? sourceIndex : 0,
+    targetName: truncate_(String(mapping.targetName === undefined || mapping.targetName === null ? '' : mapping.targetName), 200),
+    include: mapping.include !== false,
+    dataType: DATA_TYPES_.indexOf(mapping.dataType) >= 0 ? mapping.dataType : 'text',
+    required: mapping.required === true,
+    defaultValue: truncate_(String(mapping.defaultValue === undefined || mapping.defaultValue === null ? '' : mapping.defaultValue), 200),
+    trim: mapping.trim === true,
+    textCase: ['lower', 'upper'].indexOf(mapping.textCase) >= 0 ? mapping.textCase : 'none',
+    findText: truncate_(String(mapping.findText || ''), 200),
+    replaceText: truncate_(String(mapping.replaceText || ''), 200),
+    dateOrder: mapping.dateOrder === 'dmy' ? 'dmy' : 'mdy',
+    dateFormat: DATE_FORMATS_.indexOf(mapping.dateFormat) >= 0 ? mapping.dateFormat : 'yyyy-mm-dd'
   };
 }
 
-/**
- * What an incremental run would do, without importing anything.
- */
-function previewIncrementalImport(config) {
-  try {
-    var analysis;
-    if (config.source === 'url') {
-      analysis = importFromUrl(config);
-      if (!analysis.success) return analysis;
-    }
+function listTemplates_() {
+  const properties = PropertiesService.getDocumentProperties().getProperties();
+  return Object.keys(properties)
+    .filter(key => key.indexOf(TEMPLATE_PREFIX_) === 0)
+    .map(key => parseJson_(properties[key]))
+    .filter(template => template && template.id && Array.isArray(template.mappings));
+}
 
-    var table = config.source === 'url'
-      ? fetchFullDataFromUrl(config)
-      : (config.dataType === 'csv'
-        ? Utilities.parseCsv(config.rawData, config.delimiter)
-        : convertJsonToTable(JSON.parse(config.rawData)));
-
-    if (!table || !table.length) {
-      return { success: false, error: 'The source produced no rows.' };
-    }
-
-    var sheet = resolveTargetSheet(config);
-    var startColumn = config.startCol || 1;
-    var filtered = dwFilterNewRows_(sheet, table, config, startColumn);
-
-    var sample = [];
-    for (var i = 0; i < filtered.rows.length && i < 20; i++) {
-      sample.push(filtered.rows[i].map(function (cell) {
-        return cell === null || cell === undefined ? '' : String(cell);
-      }));
-    }
-
-    return {
-      success: true,
-      sheetName: sheet.getName(),
-      keyColumn: filtered.keyColumn,
-      keyHeader: filtered.keyHeader,
-      existingKeys: filtered.existingKeys,
-      incomingRows: config.includeHeaders ? table.length - 1 : table.length,
-      newRows: filtered.rows.length,
-      skippedExisting: filtered.skippedExisting,
-      skippedDuplicate: filtered.skippedDuplicate,
-      shown: sample.length,
-      sample: sample
-    };
-
-  } catch (error) {
-    return { success: false, error: error.message || error.toString() };
-  }
+function readTemplate_(templateId) {
+  const text = PropertiesService.getDocumentProperties().getProperty(TEMPLATE_PREFIX_ + String(templateId));
+  const template = text ? parseJson_(text) : null;
+  return template && Array.isArray(template.mappings) ? template : null;
 }

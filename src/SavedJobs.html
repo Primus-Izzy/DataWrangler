@@ -3,175 +3,204 @@
 <head>
     <base target="_top">
     <meta charset="utf-8">
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Google Sans', sans-serif;
-            font-size: 14px;
-            line-height: 1.5;
-            color: #202124;
-            background-color: #ffffff;
-            padding: 16px;
-        }
-        .toolbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-        .toolbar h2 { font-size: 16px; font-weight: 500; color: #1a73e8; }
-        .btn {
-            padding: 8px 16px;
-            border: none;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-family: inherit;
-            transition: all 0.2s;
-        }
-        .btn-primary { background-color: #1a73e8; color: white; }
-        .btn-primary:hover { background-color: #1557b0; }
-        .btn-secondary { background-color: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; }
-        .btn-secondary:hover { background-color: #e8f0fe; }
-        .btn-danger { background-color: #ea4335; color: white; }
-        .btn-danger:hover { background-color: #d73527; }
-        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-        .btn-sm { padding: 4px 8px; font-size: 11px; }
-        .job-card {
-            background-color: #f8f9fa;
-            border: 1px solid #e8eaed;
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 12px;
-        }
-        .job-name { font-weight: 500; margin-bottom: 4px; }
-        .job-details { font-size: 12px; color: #5f6368; }
-        .job-actions { display: flex; gap: 4px; margin-top: 8px; }
-        .badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 500;
-            background-color: #e8f0fe;
-            color: #1a73e8;
-            margin-left: 6px;
-        }
-        .loading { text-align: center; padding: 20px; color: #5f6368; }
-        .empty-note { text-align: center; color: #5f6368; padding: 24px; }
-        .error { background-color: #fce8e6; color: #d93025; padding: 8px 12px; border-radius: 4px; font-size: 12px; margin-bottom: 12px; }
-        .success { background-color: #e6f4ea; color: #137333; padding: 8px 12px; border-radius: 4px; font-size: 12px; margin-bottom: 12px; }
-        .footer { display: flex; justify-content: flex-end; margin-top: 8px; }
-        .material-icons { font-size: 18px; }
-    </style>
+    <title>Saved Import Jobs</title>
+    <?!= include('Styles'); ?>
 </head>
 <body>
-    <div id="status-message"></div>
-
-    <div class="toolbar">
-        <h2><i class="material-icons" style="vertical-align: middle; margin-right: 6px;">work</i>Saved Import Jobs</h2>
-        <button class="btn btn-secondary" onclick="loadJobs()">
-            <i class="material-icons">refresh</i> Refresh
-        </button>
-    </div>
-
-    <div id="jobs-list"><div class="loading">Loading saved jobs...</div></div>
-
-    <div class="footer">
-        <button class="btn btn-secondary" onclick="google.script.host.close()">Close</button>
+    <div class="container dialog">
+        <div class="dialog-toolbar">
+            <div class="muted" id="intro">Loading saved jobs...</div>
+            <button class="btn btn-secondary btn-small" onclick="loadJobs()"><i class="material-icons">refresh</i>Refresh</button>
+        </div>
+        <div id="status-message" role="status" aria-live="polite"></div>
+        <div id="jobs" class="scroll-area">
+            <div class="loading">Loading saved jobs...</div>
+        </div>
+        <div class="dialog-footer">
+            <button class="btn btn-secondary" onclick="closeDialog()">Close</button>
+        </div>
     </div>
 
     <script>
-        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        let busy = false;
+
+        function el(id) {
+            return document.getElementById(id);
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function closeDialog() {
+            google.script.host.close();
+        }
 
         function loadJobs() {
-            document.getElementById('jobs-list').innerHTML = '<div class="loading">Loading saved jobs...</div>';
             google.script.run
                 .withSuccessHandler(renderJobs)
-                .withFailureHandler(onError)
+                .withFailureHandler(onServerError)
                 .getImportJobs();
         }
 
-        function renderJobs(jobs) {
-            const container = document.getElementById('jobs-list');
-            if (!jobs || jobs.length === 0) {
-                container.innerHTML = '<p class="empty-note">No saved import jobs. Run an import from the Import Wizard with a job name to save one.</p>';
+        function renderJobs(result) {
+            if (!result || !result.success) {
+                showMessage((result && result.error) || 'Saved jobs could not be loaded.', 'error');
                 return;
             }
-            container.innerHTML = jobs.map(job => `
-                <div class="job-card">
-                    <div class="job-name">${escapeHtml(job.name || 'Unnamed Job')}${job.isScheduled ? '<span class="badge">Scheduled</span>' : ''}</div>
-                    <div class="job-details">${escapeHtml((job.dataType || 'auto').toUpperCase())} • ${escapeHtml(job.source === 'url' ? job.url : 'Pasted data')}</div>
-                    ${job.description ? `<div class="job-details">${escapeHtml(job.description)}</div>` : ''}
-                    <div class="job-details">
-                        Created: ${escapeHtml(job.created ? new Date(job.created).toLocaleDateString() : '-')}
-                        • Last run: ${escapeHtml(job.lastRun ? new Date(job.lastRun).toLocaleString() : 'Never')}
+            el('intro').textContent = 'Times use the spreadsheet time zone (' + result.timeZone + '). A scheduled job runs within about an hour of its time.';
+            if (!result.jobs.length) {
+                el('jobs').innerHTML = '<div class="empty-state"><i class="material-icons">work_outline</i>' +
+                    'No saved jobs yet.<br>In the Import Wizard, import from a URL and enter a job name in step 4 to save the import as a job.</div>';
+                return;
+            }
+            el('jobs').innerHTML = result.jobs.map(jobHtml).join('');
+        }
+
+        function optionsHtml(options, selected) {
+            return options.map(option =>
+                `<option value="${escapeHtml(option[0])}" ${String(option[0]) === String(selected) ? 'selected' : ''}>${escapeHtml(option[1])}</option>`).join('');
+        }
+
+        function jobHtml(job, index) {
+            const schedule = job.schedule || { frequency: 'none', everyHours: 1, hour: 9, weekDay: 1 };
+            const status = job.lastStatus === 'success' ? '<span class="badge badge-success">Last run succeeded</span>' :
+                job.lastStatus === 'error' ? '<span class="badge badge-error">Last run failed</span>' :
+                '<span class="badge badge-neutral">Not run yet</span>';
+            const hours = [];
+            for (let h = 0; h < 24; h++) hours.push([h, (h < 10 ? '0' : '') + h + ':00']);
+            return `
+                <div class="card" data-job-id="${escapeHtml(job.id)}">
+                    <div class="card-title"><span>${escapeHtml(job.name)}</span>${status}</div>
+                    ${job.description ? `<div class="card-row muted">${escapeHtml(job.description)}</div>` : ''}
+                    <div class="card-row"><strong>Source:</strong> ${escapeHtml(job.url)} (${escapeHtml(String(job.dataType).toUpperCase())}${job.requestHeaderCount ? ', sends ' + escapeHtml(job.requestHeaderCount) + ' request header' + (job.requestHeaderCount === 1 ? '' : 's') : ''})</div>
+                    <div class="card-row"><strong>Destination:</strong> sheet "${escapeHtml(job.sheetName)}", ${escapeHtml(job.modeText)}, ${escapeHtml(job.columnCount)} column${job.columnCount === 1 ? '' : 's'}</div>
+                    <div class="card-row"><strong>Last run:</strong> ${escapeHtml(job.lastRunText)}${job.lastMessage ? ' - ' + escapeHtml(job.lastMessage) : ''}</div>
+                    <div class="card-row"><strong>Schedule:</strong> ${escapeHtml(job.scheduleText)}${job.nextRunText ? ' (next run ' + escapeHtml(job.nextRunText) + ')' : ''}</div>
+                    <div class="schedule-row">
+                        <label for="frequency-${index}">Run:</label>
+                        <select class="form-select" id="frequency-${index}" data-field="frequency" onchange="onFrequencyChange(this)">
+                            ${optionsHtml([['none', 'Not scheduled'], ['hourly', 'Every few hours'], ['daily', 'Daily'], ['weekly', 'Weekly']], schedule.frequency)}
+                        </select>
+                        <select class="form-select ${schedule.frequency === 'hourly' ? '' : 'hidden'}" data-field="everyHours" aria-label="Hours between runs">
+                            ${optionsHtml([[1, 'every hour'], [2, 'every 2 hours'], [4, 'every 4 hours'], [6, 'every 6 hours'], [8, 'every 8 hours'], [12, 'every 12 hours']], schedule.everyHours)}
+                        </select>
+                        <select class="form-select ${schedule.frequency === 'weekly' ? '' : 'hidden'}" data-field="weekDay" aria-label="Day of the week">
+                            ${optionsHtml(WEEK_DAYS.map((day, i) => [i + 1, 'on ' + day]), schedule.weekDay)}
+                        </select>
+                        <select class="form-select ${schedule.frequency === 'daily' || schedule.frequency === 'weekly' ? '' : 'hidden'}" data-field="hour" aria-label="Time of day">
+                            ${optionsHtml(hours.map(h => [h[0], 'at ' + h[1]]), schedule.hour)}
+                        </select>
+                        <button class="btn btn-secondary btn-small" onclick="saveSchedule(this)">Save Schedule</button>
                     </div>
-                    <div class="job-actions">
-                        <button class="btn btn-primary btn-sm" onclick="runJob('${escapeHtml(job.id)}', this)">
-                            <i class="material-icons">play_arrow</i> Run
-                        </button>
-                        <button class="btn btn-danger btn-sm" onclick="deleteJob('${escapeHtml(job.id)}')">
-                            <i class="material-icons">delete</i> Delete
-                        </button>
+                    <div class="card-actions">
+                        <button class="btn btn-primary btn-small" onclick="runJob(this)"><i class="material-icons">play_arrow</i>Run Now</button>
+                        <button class="btn btn-danger btn-small" onclick="askDelete(this)">Delete</button>
+                    </div>
+                    <div class="confirm-box hidden" data-role="confirm">
+                        Delete this job? Its sheet and data stay in the spreadsheet.
+                        <button class="btn btn-danger btn-small" onclick="deleteJob(this)">Delete Job</button>
+                        <button class="btn btn-secondary btn-small" onclick="cancelDelete(this)">Cancel</button>
                     </div>
                 </div>
-            `).join('');
+            `;
         }
 
-        function runJob(jobId, btn) {
-            if (btn) btn.disabled = true;
-            showMessage('Running import job...', 'success');
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (btn) btn.disabled = false;
-                    if (result.success) {
-                        showMessage('Job completed. ' + (result.rowsImported || 0) + ' rows imported to ' + (result.sheetName || 'sheet') + '.', 'success');
-                        loadJobs();
-                    } else {
-                        showMessage('Job failed: ' + result.error, 'error');
-                    }
-                })
-                .withFailureHandler(function(error) {
-                    if (btn) btn.disabled = false;
-                    onError(error);
-                })
-                .runImportJob(jobId);
+        function cardOf(element) {
+            return element.closest('[data-job-id]');
         }
 
-        function deleteJob(jobId) {
-            if (!confirm('Delete this import job?')) return;
+        function field(card, name) {
+            return card.querySelector('[data-field="' + name + '"]');
+        }
+
+        function onFrequencyChange(select) {
+            const card = cardOf(select);
+            const frequency = select.value;
+            field(card, 'everyHours').classList.toggle('hidden', frequency !== 'hourly');
+            field(card, 'weekDay').classList.toggle('hidden', frequency !== 'weekly');
+            field(card, 'hour').classList.toggle('hidden', frequency !== 'daily' && frequency !== 'weekly');
+        }
+
+        function setBusy(value) {
+            busy = value;
+            document.querySelectorAll('button').forEach(button => {
+                button.disabled = value;
+            });
+        }
+
+        function saveSchedule(button) {
+            if (busy) return;
+            const card = cardOf(button);
+            const schedule = {
+                frequency: field(card, 'frequency').value,
+                everyHours: Number(field(card, 'everyHours').value),
+                hour: Number(field(card, 'hour').value),
+                weekDay: Number(field(card, 'weekDay').value)
+            };
+            setBusy(true);
+            showMessage('Saving the schedule...', 'info');
             google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showMessage('Job deleted.', 'success');
-                        loadJobs();
-                    } else {
-                        showMessage('Failed to delete job: ' + result.error, 'error');
-                    }
-                })
-                .withFailureHandler(onError)
-                .deleteImportJob(jobId);
+                .withSuccessHandler(result => afterAction(result))
+                .withFailureHandler(onServerError)
+                .setupScheduledImport(card.dataset.jobId, schedule);
+        }
+
+        function runJob(button) {
+            if (busy) return;
+            setBusy(true);
+            showMessage('Running the job. This can take a moment...', 'info');
+            google.script.run
+                .withSuccessHandler(result => afterAction(result))
+                .withFailureHandler(onServerError)
+                .runImportJob(cardOf(button).dataset.jobId);
+        }
+
+        function askDelete(button) {
+            cardOf(button).querySelector('[data-role="confirm"]').classList.remove('hidden');
+        }
+
+        function cancelDelete(button) {
+            cardOf(button).querySelector('[data-role="confirm"]').classList.add('hidden');
+        }
+
+        function deleteJob(button) {
+            if (busy) return;
+            setBusy(true);
+            google.script.run
+                .withSuccessHandler(result => afterAction(result))
+                .withFailureHandler(onServerError)
+                .deleteImportJob(cardOf(button).dataset.jobId);
+        }
+
+        function afterAction(result) {
+            setBusy(false);
+            if (!result || !result.success) {
+                showMessage((result && result.error) || 'Something went wrong.', 'error');
+            } else {
+                const problems = result.errorCount ? ' ' + result.errorCount + ' value' + (result.errorCount === 1 ? '' : 's') + ' could not be converted; see Import History.' : '';
+                showMessage(result.message + problems, 'success');
+            }
+            loadJobs();
         }
 
         function showMessage(message, type) {
-            const statusDiv = document.getElementById('status-message');
-            statusDiv.innerHTML = '<div class="' + type + '">' + escapeHtml(message) + '</div>';
-            setTimeout(function() { statusDiv.innerHTML = ''; }, 6000);
+            const cssClass = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            el('status-message').innerHTML = '<div class="' + cssClass + '">' + escapeHtml(message) + '</div>';
         }
 
-        function onError(error) {
-            showMessage('An error occurred: ' + error, 'error');
-            document.querySelectorAll('.btn').forEach(function(b) { b.disabled = false; });
+        function onServerError(error) {
+            setBusy(false);
+            showMessage((error && error.message) || String(error), 'error');
         }
 
-        document.addEventListener('DOMContentLoaded', loadJobs);
+        loadJobs();
     </script>
 </body>
 </html>

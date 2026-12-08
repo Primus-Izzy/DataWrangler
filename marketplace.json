@@ -1,0 +1,107 @@
+{
+  "name": "DataWrangler",
+  "tagline": "Import CSV and JSON into Sheets with mapping, incremental updates and undo",
+  "shortDescription": "Import CSV and JSON from pasted text, files or URLs: detect types, map and clean columns, add only new rows, undo an import and schedule repeat imports from a URL.",
+  "description": "DataWrangler brings CSV and JSON data into Google Sheets with a four-step Import Wizard. Paste data (including cells copied from another spreadsheet), upload a CSV, TSV, TXT or JSON file, or fetch a URL with optional request headers such as an API key.\n\nThe wizard detects the format, the CSV delimiter and the type of every column: text, number, date, yes/no, email or URL. It shows samples, empty values and the values that do not fit, so you can fix the mapping before anything is written. Nested JSON objects become columns such as address.city.\n\nIn the mapping step you choose the columns to import, rename them, change their types, set defaults, trim spaces, change letter case, find and replace text, pick how dates are written in the data and how they should look, and add columns with a fixed value. Numbers like $1,234.50 or 12.5% become real numbers, dates become real dates in the spreadsheet's time zone, and text such as ZIP codes or values starting with = is stored exactly as it is.\n\nImport into a new sheet or an existing one (replace its contents, add rows below the data, or start at a chosen cell). Values that do not match their type can be kept, replaced with a default, or have their row skipped, and every problem is listed with its row number.\n\nSave a URL import as a job to run it again with one click, or on a schedule: every few hours, daily or weekly. Quick Import loads a CSV or JSON file into a new sheet in one step, and Import History shows the results of the last 50 imports.\n\nDataWrangler works only in the spreadsheet you open it in and has no server of its own. It contacts only the URLs you enter. Mapping templates remember how you set up the columns, so the next export of the same report maps itself even when its columns have moved. Incremental import adds only the rows whose key is not already in the sheet. Every import you start stores an undo point, and replacing a sheet's contents asks first.",
+  "category": "Utilities",
+  "features": [
+    "Four-step Import Wizard: source, analysis, column mapping, import",
+    "Paste data, upload a CSV, TSV, TXT or JSON file, or fetch a URL with request headers",
+    "Automatic detection of CSV or JSON, the delimiter and each column's type",
+    "Nested JSON objects flattened into columns",
+    "Column mapping: include, rename, retype, defaults, trim, letter case, find and replace, fixed-value columns",
+    "Real numbers, dates in the spreadsheet's time zone and TRUE/FALSE values; text kept exactly as it is",
+    "Keep, replace or skip values that do not match their type, with every problem listed by row",
+    "Import into a new sheet, or replace, append to or write into an existing sheet",
+    "Saved jobs for URL imports, run again or scheduled hourly, daily or weekly",
+    "Quick Import of a file into a new sheet in one step",
+    "Import History of the last 50 imports",
+    "Reusable mapping templates that match columns by name",
+    "Incremental import that adds only rows whose key is new, with a preview",
+    "Undo for imports: new sheets, added rows, replaced sheets and overwritten cells"
+  ],
+  "howToUse": [
+    "Open a spreadsheet and choose Extensions > DataWrangler > Open Import Wizard.",
+    "Paste your data, upload a file or enter a URL, then click Analyze.",
+    "Check the detected columns and the preview, then click Next.",
+    "Choose, rename and type the columns (or load a saved mapping template), then click Configure Import.",
+    "Choose the destination, optionally append only new rows by key, choose how to handle values that do not fit, optionally name the import to save it as a job, and click Start Import.",
+    "Use Undo in step 4 or Extensions > DataWrangler > Undo Last Import to reverse an import.",
+    "Use Extensions > DataWrangler > Saved Jobs to run or schedule saved URL imports, and Import History to review past imports."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the DataWrangler menu, the Import Wizard sidebar and the Saved Jobs, Import History and Quick Import dialogs inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.external_request",
+      "why": "Downloads CSV or JSON from the web addresses the user enters in the Import Wizard or saves in a job. Nothing from the spreadsheet is sent in these requests."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.scriptapp",
+      "why": "Creates the hourly trigger that runs scheduled import jobs, and removes it when no job in the spreadsheet is scheduled."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Writes the imported data into new or existing sheets of the spreadsheet where the add-on is used, and lists its sheets for the destination menu. It cannot access any other file."
+    }
+  ],
+  "dataUse": [
+    "DataWrangler reads the data the user pastes, uploads or asks it to download, and writes it into the spreadsheet where it is used. Uploaded files are read in the user's browser and are not stored anywhere else.",
+    "For URL imports, DataWrangler sends a GET request to the address the user entered, with the request headers the user entered (for example an API key). No spreadsheet data is sent.",
+    "Saved jobs (URL, request headers, column mapping, destination and schedule), mapping templates and the history of the last 50 imports are stored in the spreadsheet's document properties. Request header values are never shown again after a job is saved.",
+    "The ID of the user's hourly trigger is stored in the user's own Apps Script user properties.",
+    "The pages load the Roboto font and Material Icons from Google Fonts; no spreadsheet data is included in these requests.",
+    "DataWrangler has no server of its own, uses no analytics or tracking, and sends data only to the URLs the user enters.",
+    "Before an import you start changes existing cells, the replaced values are stored in a hidden sheet of the same spreadsheet (__DataWrangler_Undo) so the import can be undone."
+  ],
+  "externalServices": [
+    {
+      "host": "Web addresses entered by the user",
+      "why": "CSV or JSON files and APIs the user chooses to import from (GET requests with the user's request headers). No spreadsheet data is sent."
+    },
+    {
+      "host": "fonts.googleapis.com",
+      "why": "Roboto font and Material Icons stylesheets loaded by the sidebar and dialogs (static files, no user data sent)."
+    },
+    {
+      "host": "fonts.gstatic.com",
+      "why": "Font files referenced by those stylesheets (static files, no user data sent)."
+    }
+  ],
+  "keywords": [
+    "API to Sheets",
+    "CSV import",
+    "Google Sheets add-on",
+    "JSON import",
+    "TSV",
+    "column mapping",
+    "data cleaning",
+    "data import",
+    "import data",
+    "incremental import",
+    "mapping template",
+    "scheduled import",
+    "undo import"
+  ],
+  "screenshot": {
+    "open": "showSidebar",
+    "setup": [
+      {
+        "fn": "quickImport",
+        "args": [
+          {
+            "dataType": "csv",
+            "fileName": "Example orders.csv",
+            "rawData": "Order ID,Customer,Email,Order date,Amount,Paid,Country\nSO-1001,Northwind (Example),orders@northwind.example.com,2026-11-02,1250.00,yes,US\nSO-1002,Contoso (Example),buyer@contoso.example.com,2026-11-03,89.90,yes,UK\nSO-1003,Fabrikam (Example),ap@fabrikam.example.com,2026-11-05,432.50,no,DE\nSO-1004,Tailspin (Example),shop@tailspin.example.com,2026-11-08,2100.00,yes,US\nSO-1005,Litware (Example),finance@litware.example.com,2026-11-10,315.75,no,CA\nSO-1006,Adatum (Example),orders@adatum.example.com,2026-11-12,99.00,yes,FR\nSO-1007,Woodgrove (Example),pay@woodgrove.example.com,2026-11-15,760.20,yes,US\nSO-1008,Proseware (Example),ops@proseware.example.com,2026-11-18,48.00,no,ES\nSO-1009,Wingtip (Example),orders@wingtip.example.com,2026-11-21,1580.40,yes,UK\nSO-1010,Lucerne (Example),ap@lucerne.example.com,2026-11-24,220.00,yes,DE\n"
+          }
+        ]
+      },
+      {
+        "eval": "(function () { const ss = SpreadsheetApp.getActive(); const undo = ss.getSheetByName('__DataWrangler_Undo'); if (undo) ss.deleteSheet(undo); ss.setActiveSheet(ss.getSheetByName('Example orders')); })()"
+      }
+    ],
+    "sheet": "Example orders"
+  }
+}
