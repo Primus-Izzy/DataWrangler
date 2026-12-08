@@ -28,6 +28,8 @@ DataWrangler is a Google Sheets add-on that makes it easy to import data from CS
 *   **Backend:** Google Apps Script, using the `Utilities.parseCsv()` method for CSV files and `JSON.parse()` for JSON files.
 *   **Frontend:** A sidebar or dialog built with HTML Service for the import wizard.
 *   **Data Storage:** Import job configurations will be stored in `PropertiesService`.
+*   **Formula-injection safety:** Imported files and URLs are untrusted input. Any imported text value that would be parsed as a formula (it begins with `=`, `+`, `-` or `@` and is not a plain number) is written prefixed with an apostrophe so it lands in the cell as literal text and can never execute.
+*   **Scheduled jobs:** A saved job records its destination sheet by sheet ID. Clock triggers have no active sheet, so a job cannot be scheduled until its target sheet has been recorded, and a scheduled run writes only to that stored sheet.
 
 ## 4. Implementation Roadmap
 

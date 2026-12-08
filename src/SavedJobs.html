@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #ffffff;
+            padding: 16px;
+        }
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .toolbar h2 { font-size: 16px; font-weight: 500; color: #1a73e8; }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        .btn-primary { background-color: #1a73e8; color: white; }
+        .btn-primary:hover { background-color: #1557b0; }
+        .btn-secondary { background-color: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; }
+        .btn-secondary:hover { background-color: #e8f0fe; }
+        .btn-danger { background-color: #ea4335; color: white; }
+        .btn-danger:hover { background-color: #d73527; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-sm { padding: 4px 8px; font-size: 11px; }
+        .job-card {
+            background-color: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .job-name { font-weight: 500; margin-bottom: 4px; }
+        .job-details { font-size: 12px; color: #5f6368; }
+        .job-actions { display: flex; gap: 4px; margin-top: 8px; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            background-color: #e8f0fe;
+            color: #1a73e8;
+            margin-left: 6px;
+        }
+        .loading { text-align: center; padding: 20px; color: #5f6368; }
+        .empty-note { text-align: center; color: #5f6368; padding: 24px; }
+        .error { background-color: #fce8e6; color: #d93025; padding: 8px 12px; border-radius: 4px; font-size: 12px; margin-bottom: 12px; }
+        .success { background-color: #e6f4ea; color: #137333; padding: 8px 12px; border-radius: 4px; font-size: 12px; margin-bottom: 12px; }
+        .footer { display: flex; justify-content: flex-end; margin-top: 8px; }
+        .material-icons { font-size: 18px; }
+    </style>
+</head>
+<body>
+    <div id="status-message"></div>
+
+    <div class="toolbar">
+        <h2><i class="material-icons" style="vertical-align: middle; margin-right: 6px;">work</i>Saved Import Jobs</h2>
+        <button class="btn btn-secondary" onclick="loadJobs()">
+            <i class="material-icons">refresh</i> Refresh
+        </button>
+    </div>
+
+    <div id="jobs-list"><div class="loading">Loading saved jobs...</div></div>
+
+    <div class="footer">
+        <button class="btn btn-secondary" onclick="google.script.host.close()">Close</button>
+    </div>
+
+    <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+        function loadJobs() {
+            document.getElementById('jobs-list').innerHTML = '<div class="loading">Loading saved jobs...</div>';
+            google.script.run
+                .withSuccessHandler(renderJobs)
+                .withFailureHandler(onError)
+                .getImportJobs();
+        }
+
+        function renderJobs(jobs) {
+            const container = document.getElementById('jobs-list');
+            if (!jobs || jobs.length === 0) {
+                container.innerHTML = '<p class="empty-note">No saved import jobs. Run an import from the Import Wizard with a job name to save one.</p>';
+                return;
+            }
+            container.innerHTML = jobs.map(job => `
+                <div class="job-card">
+                    <div class="job-name">${escapeHtml(job.name || 'Unnamed Job')}${job.isScheduled ? '<span class="badge">Scheduled</span>' : ''}</div>
+                    <div class="job-details">${escapeHtml((job.dataType || 'auto').toUpperCase())} • ${escapeHtml(job.source === 'url' ? job.url : 'Pasted data')}</div>
+                    ${job.description ? `<div class="job-details">${escapeHtml(job.description)}</div>` : ''}
+                    <div class="job-details">
+                        Created: ${escapeHtml(job.created ? new Date(job.created).toLocaleDateString() : '-')}
+                        • Last run: ${escapeHtml(job.lastRun ? new Date(job.lastRun).toLocaleString() : 'Never')}
+                    </div>
+                    <div class="job-actions">
+                        <button class="btn btn-primary btn-sm" onclick="runJob('${escapeHtml(job.id)}', this)">
+                            <i class="material-icons">play_arrow</i> Run
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteJob('${escapeHtml(job.id)}')">
+                            <i class="material-icons">delete</i> Delete
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function runJob(jobId, btn) {
+            if (btn) btn.disabled = true;
+            showMessage('Running import job...', 'success');
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (btn) btn.disabled = false;
+                    if (result.success) {
+                        showMessage('Job completed. ' + (result.rowsImported || 0) + ' rows imported to ' + (result.sheetName || 'sheet') + '.', 'success');
+                        loadJobs();
+                    } else {
+                        showMessage('Job failed: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    if (btn) btn.disabled = false;
+                    onError(error);
+                })
+                .runImportJob(jobId);
+        }
+
+        function deleteJob(jobId) {
+            if (!confirm('Delete this import job?')) return;
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showMessage('Job deleted.', 'success');
+                        loadJobs();
+                    } else {
+                        showMessage('Failed to delete job: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(onError)
+                .deleteImportJob(jobId);
+        }
+
+        function showMessage(message, type) {
+            const statusDiv = document.getElementById('status-message');
+            statusDiv.innerHTML = '<div class="' + type + '">' + escapeHtml(message) + '</div>';
+            setTimeout(function() { statusDiv.innerHTML = ''; }, 6000);
+        }
+
+        function onError(error) {
+            showMessage('An error occurred: ' + error, 'error');
+            document.querySelectorAll('.btn').forEach(function(b) { b.disabled = false; });
+        }
+
+        document.addEventListener('DOMContentLoaded', loadJobs);
+    </script>
+</body>
+</html>

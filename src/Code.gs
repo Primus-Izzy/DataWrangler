@@ -8,7 +8,7 @@
  */
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
-  ui.createMenu('DataWrangler')
+  ui.createAddonMenu()
     .addItem('Open Import Wizard', 'showSidebar')
     .addSeparator()
     .addSubMenu(ui.createMenu('Quick Import')
@@ -415,6 +415,36 @@ function importFromUrl(config) {
 }
 
 /**
+ * Fetches the full dataset from URL as a table (analysis results only carry sample rows)
+ */
+function fetchFullDataFromUrl(config) {
+  const response = UrlFetchApp.fetch(config.url, {
+    method: 'GET',
+    headers: config.headers || {},
+    muteHttpExceptions: true
+  });
+
+  if (response.getResponseCode() !== 200) {
+    throw new Error(`HTTP ${response.getResponseCode()}: ${response.getContentText()}`);
+  }
+
+  const content = response.getContentText();
+
+  if (config.dataType === 'csv') {
+    return Utilities.parseCsv(content, config.delimiter);
+  } else if (config.dataType === 'json') {
+    return convertJsonToTable(JSON.parse(content));
+  } else {
+    // Auto-detect format
+    try {
+      return convertJsonToTable(JSON.parse(content));
+    } catch {
+      return Utilities.parseCsv(content, config.delimiter);
+    }
+  }
+}
+
+/**
  * Processes and imports the final data to sheet
  */
 function processAndImportData(config) {
@@ -466,9 +496,9 @@ function processDataWithMappings(analysisResult, config) {
     const { sampleData, hasHeaders } = analysisResult;
     const { columnMappings, errorHandling } = config;
     
-    const originalData = config.source === 'url' ? sampleData : 
-      (config.dataType === 'csv' ? 
-        Utilities.parseCsv(config.rawData, config.delimiter) : 
+    const originalData = config.source === 'url' ? fetchFullDataFromUrl(config) :
+      (config.dataType === 'csv' ?
+        Utilities.parseCsv(config.rawData, config.delimiter) :
         convertJsonToTable(JSON.parse(config.rawData)));
     
     let processedData = [];
@@ -584,7 +614,7 @@ function applyTransformation(value, mapping) {
       if (isNaN(date.getTime())) {
         throw new Error('Invalid date format');
       }
-      result = Utilities.formatDate(date, Session.getActiveUser().getTimeZone(), mapping.dateFormat || 'yyyy-MM-dd');
+      result = Utilities.formatDate(date, userTimeZone_(), mapping.dateFormat || 'yyyy-MM-dd');
       break;
       
     case 'boolean':
@@ -672,55 +702,190 @@ function convertJsonToTable(data) {
 }
 
 /**
+ * Neutralises spreadsheet formula injection from imported content.
+ *
+ * A value from an untrusted CSV/JSON/URL that starts with =, +, - or @ would
+ * otherwise land in the sheet as a LIVE formula (e.g. =IMPORTXML(...) exfiltrating
+ * data, or =HYPERLINK(...) phishing). Prefixing with an apostrophe makes Sheets
+ * store it as literal text; the apostrophe is not part of the cell value.
+ */
+function sanitizeImportedValue(value) {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  // Plain numeric literals (including signed ones) cannot be formulas; keep them
+  // numeric so "-2" does not land in the sheet as text.
+  if (/^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(value.trim())) {
+    return value;
+  }
+  // Leading whitespace is ignored by the formula parser, so test past it.
+  if (/^\s*[=+\-@]/.test(value)) {
+    return "'" + value;
+  }
+  return value;
+}
+
+/**
+ * Applies sanitizeImportedValue across a 2D table.
+ */
+function sanitizeImportedTable(data) {
+  return data.map(row => row.map(sanitizeImportedValue));
+}
+
+/**
+ * Resolves the sheet an import should write to.
+ *
+ * Scheduled imports run from a clock trigger where there is no active sheet, so
+ * the target is stored on the job as a sheet ID at save time and re-opened here.
+ */
+function resolveTargetSheet(config) {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (config && config.targetSheetId !== undefined && config.targetSheetId !== null && config.targetSheetId !== '') {
+    const wanted = Number(config.targetSheetId);
+    const match = spreadsheet.getSheets().filter(s => s.getSheetId() === wanted)[0];
+    if (match) {
+      return match;
+    }
+    throw new Error('The sheet this import job targets no longer exists. Re-save the job with a current sheet.');
+  }
+
+  const active = SpreadsheetApp.getActiveSheet();
+  if (!active) {
+    throw new Error('No target sheet recorded for this import. Open the Import Wizard and save the job again so the destination sheet is stored.');
+  }
+  return active;
+}
+
+/**
  * Imports processed data to Google Sheet
  */
 function importDataToSheet(data, config) {
   try {
-    const sheet = SpreadsheetApp.getActiveSheet();
-    
+    const sheet = resolveTargetSheet(config);
+
     if (data.length === 0) {
       return { success: false, error: 'No data to import.' };
     }
-    
-    // Clear sheet if requested
-    if (config.clearSheet) {
+
+    // Imported content is untrusted: never let it become a live formula.
+    data = sanitizeImportedTable(data);
+
+    let startCol = config.startCol || 1;
+    const incremental = config.incremental && config.incremental.enabled;
+    let skippedExisting = 0;
+    let skippedDuplicate = 0;
+    let keyHeader = '';
+
+    // Incremental import: append only the rows whose key is not already in the
+    // destination, so re-running the same import does not duplicate anything.
+    if (incremental) {
+      const filtered = dwFilterNewRows_(sheet, data, config, startCol);
+      skippedExisting = filtered.skippedExisting;
+      skippedDuplicate = filtered.skippedDuplicate;
+      keyHeader = filtered.keyHeader;
+
+      if (filtered.rows.length === 0) {
+        return {
+          success: true,
+          rowsImported: 0,
+          skippedExisting: skippedExisting,
+          skippedDuplicate: skippedDuplicate,
+          incremental: true,
+          keyHeader: keyHeader,
+          sheetName: sheet.getName(),
+          message: 'Nothing new to import: all ' + skippedExisting +
+            ' incoming row(s) already exist in "' + sheet.getName() + '".'
+        };
+      }
+
+      // A header is only written when the destination is still empty.
+      data = (filtered.header && sheet.getLastRow() === 0)
+        ? [filtered.header].concat(filtered.rows)
+        : filtered.rows;
+    }
+
+    // Clearing the sheet destroys whatever is there, so it is confirmed by name
+    // and row count and an undo point is stored first.
+    let clearSnapshot = null;
+    if (config.clearSheet && !incremental) {
+      const existingRows = Math.max(0, sheet.getLastRow());
+      if (existingRows > 0) {
+        const confirmation = dataOpsConfirmDestructive_(
+          'Replace sheet contents',
+          'This import clears the destination sheet before writing ' + data.length + ' row(s):',
+          [{ name: sheet.getName(), rows: existingRows }]
+        );
+        if (!confirmation.proceed) {
+          return { success: false, cancelled: true, error: confirmation.message };
+        }
+        clearSnapshot = dataOpsSaveSnapshot_('Import (replace sheet)', [{
+          kind: 'grid',
+          sheetName: sheet.getName(),
+          row: 1,
+          column: 1,
+          values: sheet.getRange(1, 1, existingRows, Math.max(1, sheet.getLastColumn())).getValues()
+        }]);
+      }
       sheet.clear();
     }
-    
+
     // Determine where to place data
     let startRow = config.startRow || 1;
-    let startCol = config.startCol || 1;
-    
+
     // If not clearing sheet, find next available row
-    if (!config.clearSheet && config.appendData) {
+    if (incremental || (!config.clearSheet && config.appendData)) {
       startRow = sheet.getLastRow() + 1;
     }
-    
+
+    // Appended rows are undone by removing exactly the rows that were added.
+    const appendSnapshot = (startRow > 1 && !clearSnapshot)
+      ? dataOpsSaveSnapshot_(incremental ? 'Incremental import' : 'Import (append)', [{
+        kind: 'insertedRows',
+        sheetName: sheet.getName(),
+        at: startRow,
+        count: data.length
+      }])
+      : null;
+
     // Write data to sheet
     const range = sheet.getRange(startRow, startCol, data.length, data[0].length);
     range.setValues(data);
-    
+
     // Format headers if included
-    if (config.includeHeaders && config.formatHeaders) {
+    if (config.includeHeaders && config.formatHeaders && startRow === 1) {
       const headerRange = sheet.getRange(startRow, startCol, 1, data[0].length);
       headerRange.setFontWeight('bold');
       headerRange.setBackground('#4285f4');
       headerRange.setFontColor('white');
     }
-    
+
     // Auto-resize columns
     if (config.autoResize) {
       sheet.autoResizeColumns(startCol, data[0].length);
     }
-    
+
+    const snapshot = clearSnapshot || appendSnapshot;
+
     return {
       success: true,
       rowsImported: data.length,
       startRow: startRow,
       startCol: startCol,
-      sheetName: sheet.getName()
+      sheetName: sheet.getName(),
+      incremental: incremental === true,
+      keyHeader: keyHeader,
+      skippedExisting: skippedExisting,
+      skippedDuplicate: skippedDuplicate,
+      undoId: snapshot && snapshot.saved ? snapshot.id : '',
+      undoAvailable: !!(snapshot && snapshot.saved),
+      undoUnavailableReason: snapshot && !snapshot.saved ? snapshot.reason : '',
+      message: incremental
+        ? 'Added ' + data.length + ' new row(s); skipped ' + skippedExisting +
+          ' already present and ' + skippedDuplicate + ' repeated within the source.'
+        : 'Imported ' + data.length + ' row(s) into "' + sheet.getName() + '".'
     };
-    
+
   } catch (error) {
     console.error('Error importing data to sheet:', error);
     return { success: false, error: error.toString() };
@@ -738,6 +903,16 @@ function saveImportJob(jobConfig) {
     jobConfig.id = jobConfig.id || new Date().getTime().toString();
     jobConfig.created = jobConfig.created || new Date().toISOString();
     jobConfig.lastModified = new Date().toISOString();
+
+    // Record the destination sheet by ID. Scheduled runs happen in a clock-trigger
+    // context where getActiveSheet() is undefined, so the target must be stored.
+    if (jobConfig.targetSheetId === undefined || jobConfig.targetSheetId === null || jobConfig.targetSheetId === '') {
+      const activeSheet = SpreadsheetApp.getActiveSheet();
+      if (activeSheet) {
+        jobConfig.targetSheetId = activeSheet.getSheetId();
+        jobConfig.targetSheetName = activeSheet.getName();
+      }
+    }
     
     const existingIndex = jobs.findIndex(job => job.id === jobConfig.id);
     if (existingIndex >= 0) {
@@ -771,6 +946,7 @@ function getImportJobs() {
       dataType: job.dataType,
       source: job.source,
       url: job.source === 'url' ? job.url : null,
+      targetSheetName: job.targetSheetName || null,
       created: job.created,
       lastModified: job.lastModified,
       lastRun: job.lastRun,
@@ -839,7 +1015,18 @@ function setupScheduledImport(jobId, schedule) {
     if (jobIndex === -1) {
       return { success: false, error: 'Import job not found.' };
     }
-    
+
+    // A scheduled run has no active sheet, so refuse to schedule a job whose
+    // destination sheet was never recorded.
+    if (!jobs[jobIndex].targetSheetId && jobs[jobIndex].targetSheetId !== 0) {
+      const activeSheet = SpreadsheetApp.getActiveSheet();
+      if (!activeSheet) {
+        return { success: false, error: 'This job has no target sheet recorded. Re-save it from the Import Wizard before scheduling.' };
+      }
+      jobs[jobIndex].targetSheetId = activeSheet.getSheetId();
+      jobs[jobIndex].targetSheetName = activeSheet.getName();
+    }
+
     // Delete existing trigger if any
     if (jobs[jobIndex].triggerId) {
       const triggers = ScriptApp.getProjectTriggers();
@@ -928,7 +1115,8 @@ function logImportOperation(config, result) {
       success: result.success,
       rowsImported: result.rowsImported || 0,
       errors: result.errors || [],
-      sheetName: SpreadsheetApp.getActiveSheet().getName()
+      // Taken from the import result: there is no active sheet under a clock trigger.
+      sheetName: result.sheetName || config.targetSheetName || 'Unknown'
     };
     
     logs.push(logEntry);
@@ -975,23 +1163,23 @@ function quickImportJSON() {
     ui.ButtonSet.OK);
 }
 
+
 /**
- * Gets sample data for testing
+ * Demonstration CSV for the sidebar's "Load Sample Data" button. Clearly
+ * labelled as sample data in the UI, it is only placed in the paste box for the
+ * user to inspect and is never imported into a sheet on its own.
+ * @return {Object} { csv: string }
  */
 function getSampleData() {
   return {
-    csv: `name,age,email,city,salary
-John Doe,30,john@example.com,New York,75000
-Jane Smith,25,jane@example.com,Los Angeles,65000
-Bob Johnson,35,bob@example.com,Chicago,80000
-Alice Brown,28,alice@example.com,Houston,70000`,
-    
-    json: `[
-  {"name": "John Doe", "age": 30, "email": "john@example.com", "city": "New York", "salary": 75000},
-  {"name": "Jane Smith", "age": 25, "email": "jane@example.com", "city": "Los Angeles", "salary": 65000},
-  {"name": "Bob Johnson", "age": 35, "email": "bob@example.com", "city": "Chicago", "salary": 80000},
-  {"name": "Alice Brown", "age": 28, "email": "alice@example.com", "city": "Houston", "salary": 70000}
-]`
+    csv: [
+      'name,age,email,city,salary',
+      'John Doe,30,john@example.com,New York,75000',
+      'Jane Smith,28,jane@example.com,San Francisco,88000',
+      'Amara Okafor,35,amara@example.com,Lagos,64000',
+      'Luis Ortega,42,luis@example.com,Madrid,71000',
+      'Wei Chen,26,wei@example.com,Singapore,69000'
+    ].join('\n')
   };
 }
 
@@ -1000,4 +1188,39 @@ Alice Brown,28,alice@example.com,Houston,70000`,
  */
 function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+/**
+ * The timezone the user is actually looking at.
+ *
+ * Session.getScriptTimeZone() returns whatever the manifest pins, which is one
+ * fixed zone for everyone. Rendering a date with it shows the wrong time to
+ * every user outside that zone, and near midnight the wrong DAY — a wrong
+ * invoice date, a wrong due date. The spreadsheet's own timezone is the one the
+ * user set and the one the sheet displays, so dates are rendered in that.
+ *
+ * The script zone is used only where there is no active spreadsheet at all (an
+ * installable trigger, an API execution), because nothing better exists there.
+ */
+function userTimeZone_() {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) return ss.getSpreadsheetTimeZone();
+  } catch (error) {
+    // no active spreadsheet; fall back below
+  }
+  return Session.getScriptTimeZone();
+}
+
+
+/**
+ * Runs once, the moment the add-on is installed.
+ *
+ * Without this the menu only appears the next time the file is opened, so a
+ * new user installs the add-on, looks at an unchanged spreadsheet, and
+ * reasonably concludes it is broken. onOpen builds the same menu, so this
+ * simply runs it now.
+ */
+function onInstall(e) {
+  onOpen(e);
 }
