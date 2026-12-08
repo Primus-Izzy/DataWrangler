@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DataWrangler - Import Wizard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #ffffff;
+        }
+
+        .container {
+            padding: 16px;
+            max-width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e8eaed;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+            color: #1a73e8;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
+        .wizard-steps {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 24px;
+            padding: 0 8px;
+        }
+
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            position: relative;
+        }
+
+        .step-number {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #dadce0;
+            color: #5f6368;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .step.active .step-number {
+            background-color: #1a73e8;
+            color: white;
+        }
+
+        .step.completed .step-number {
+            background-color: #34a853;
+            color: white;
+        }
+
+        .step-title {
+            font-size: 11px;
+            text-align: center;
+            color: #5f6368;
+        }
+
+        .step.active .step-title {
+            color: #1a73e8;
+            font-weight: 500;
+        }
+
+        .step-connector {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            width: calc(100% - 32px);
+            height: 2px;
+            background-color: #e8eaed;
+            z-index: -1;
+        }
+
+        .step:last-child .step-connector {
+            display: none;
+        }
+
+        .step.completed .step-connector {
+            background-color: #34a853;
+        }
+
+        .wizard-content {
+            margin-bottom: 24px;
+        }
+
+        .step-content {
+            display: none;
+        }
+
+        .step-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 6px;
+            font-size: 13px;
+            color: #3c4043;
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 13px;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+        }
+
+        .form-textarea {
+            min-height: 120px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background-color: #1a73e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #1557b0;
+        }
+
+        .btn-secondary {
+            background-color: #f8f9fa;
+            color: #3c4043;
+            border: 1px solid #dadce0;
+        }
+
+        .btn-secondary:hover {
+            background-color: #e8f0fe;
+        }
+
+        .btn-success {
+            background-color: #34a853;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background-color: #2d9643;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-full {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .source-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .source-option {
+            border: 2px solid #e8eaed;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .source-option:hover {
+            border-color: #1a73e8;
+            background-color: #f8f9fa;
+        }
+
+        .source-option.selected {
+            border-color: #1a73e8;
+            background-color: #e8f0fe;
+        }
+
+        .source-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+            color: #5f6368;
+        }
+
+        .source-option.selected .source-icon {
+            color: #1a73e8;
+        }
+
+        .source-title {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .source-desc {
+            font-size: 11px;
+            color: #5f6368;
+        }
+
+        .format-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .format-option {
+            border: 1px solid #dadce0;
+            border-radius: 6px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .format-option:hover {
+            background-color: #f8f9fa;
+        }
+
+        .format-option.selected {
+            background-color: #e8f0fe;
+            border-color: #1a73e8;
+            color: #1a73e8;
+        }
+
+        .preview-section {
+            background-color: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .preview-table th,
+        .preview-table td {
+            border: 1px solid #dadce0;
+            padding: 6px;
+            text-align: left;
+        }
+
+        .preview-table th {
+            background-color: #e8eaed;
+            font-weight: 500;
+        }
+
+        .column-mapping {
+            background-color: #ffffff;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .mapping-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .mapping-title {
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        .mapping-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .data-type-indicator {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .type-text { background-color: #e8f0fe; color: #1a73e8; }
+        .type-number { background-color: #e6f4ea; color: #137333; }
+        .type-date { background-color: #fef7e0; color: #f57c00; }
+        .type-boolean { background-color: #f3e8fd; color: #9c27b0; }
+        .type-email { background-color: #e8f5e8; color: #2e7d32; }
+
+        .error-list {
+            background-color: #fce8e6;
+            border-radius: 6px;
+            padding: 8px;
+            margin-top: 8px;
+            font-size: 11px;
+            color: #d93025;
+        }
+
+        .error-list ul {
+            margin-left: 16px;
+        }
+
+        .import-options {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+
+        .checkbox {
+            width: 16px;
+            height: 16px;
+        }
+
+        .wizard-navigation {
+            display: flex;
+            justify-content: space-between;
+            padding-top: 16px;
+            border-top: 1px solid #e8eaed;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #5f6368;
+        }
+
+        .error {
+            background-color: #fce8e6;
+            color: #d93025;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .success {
+            background-color: #e6f4ea;
+            color: #137333;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .info {
+            background-color: #e8f0fe;
+            color: #1a73e8;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .sample-data {
+            font-size: 11px;
+            background-color: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 6px;
+            padding: 8px;
+            margin-top: 8px;
+        }
+
+        .material-icons {
+            font-size: 18px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .analysis-summary {
+            background-color: #e8f0fe;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="material-icons" style="vertical-align: middle; margin-right: 8px;">transform</i>DataWrangler</h1>
+            <p>Smart Data Import Wizard</p>
+        </div>
+
+        <!-- Wizard Steps -->
+        <div class="wizard-steps">
+            <div class="step active" data-step="1">
+                <div class="step-number">1</div>
+                <div class="step-title">Data Source</div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="step" data-step="2">
+                <div class="step-number">2</div>
+                <div class="step-title">Analyze</div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="step" data-step="3">
+                <div class="step-number">3</div>
+                <div class="step-title">Map</div>
+                <div class="step-connector"></div>
+            </div>
+            <div class="step" data-step="4">
+                <div class="step-number">4</div>
+                <div class="step-title">Import</div>
+            </div>
+        </div>
+
+        <!-- Wizard Content -->
+        <div class="wizard-content">
+            <!-- Step 1: Data Source -->
+            <div id="step-1" class="step-content active">
+                <div class="form-group">
+                    <label class="form-label">Choose Data Source:</label>
+                    <div class="source-options">
+                        <div class="source-option selected" data-source="paste" onclick="selectSource(this)">
+                            <div class="source-icon material-icons">content_paste</div>
+                            <div class="source-title">Paste Data</div>
+                            <div class="source-desc">Copy & paste CSV or JSON</div>
+                        </div>
+                        <div class="source-option" data-source="url" onclick="selectSource(this)">
+                            <div class="source-icon material-icons">link</div>
+                            <div class="source-title">From URL</div>
+                            <div class="source-desc">Import from web API</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="paste-input" class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label class="form-label">Paste your data:</label>
+                        <button class="btn btn-secondary" onclick="loadSampleData()" style="font-size: 11px; padding: 4px 8px;">
+                            Load Sample
+                        </button>
+                    </div>
+                    <textarea class="form-textarea" id="data-input" placeholder="Paste CSV or JSON data here..."></textarea>
+                </div>
+
+                <div id="url-input" class="form-group hidden">
+                    <label class="form-label">Enter URL:</label>
+                    <input type="text" class="form-input" id="url-field" placeholder="https://api.example.com/data.json">
+                    
+                    <div style="margin-top: 8px;">
+                        <label class="form-label">Headers (Optional):</label>
+                        <textarea class="form-textarea" id="headers-field" placeholder='{"Authorization": "Bearer token", "Content-Type": "application/json"}' style="min-height: 60px;"></textarea>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Data Format:</label>
+                    <div class="format-options">
+                        <div class="format-option selected" data-format="auto" onclick="selectFormat(this)">
+                            <div><strong>Auto-detect</strong></div>
+                            <div style="font-size: 11px; color: #5f6368;">Automatically detect format</div>
+                        </div>
+                        <div class="format-option" data-format="csv" onclick="selectFormat(this)">
+                            <div><strong>CSV</strong></div>
+                            <div style="font-size: 11px; color: #5f6368;">Comma-separated values</div>
+                        </div>
+                        <div class="format-option" data-format="json" onclick="selectFormat(this)">
+                            <div><strong>JSON</strong></div>
+                            <div style="font-size: 11px; color: #5f6368;">JavaScript Object Notation</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="csv-options" class="form-group hidden">
+                    <div class="options-grid">
+                        <div>
+                            <label class="form-label">Delimiter:</label>
+                            <select class="form-select" id="delimiter-select">
+                                <option value=",">Comma (,)</option>
+                                <option value=";">Semicolon (;)</option>
+                                <option value="\t">Tab</option>
+                                <option value="|">Pipe (|)</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; align-items: end;">
+                            <label class="checkbox-item">
+                                <input type="checkbox" class="checkbox" id="has-headers" checked>
+                                Data has headers
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Analyze -->
+            <div id="step-2" class="step-content">
+                <div id="analysis-loading" class="loading hidden">
+                    <i class="material-icons">hourglass_empty</i>
+                    <br>Analyzing data structure...
+                </div>
+
+                <div id="analysis-results" class="hidden">
+                    <div class="analysis-summary">
+                        <h3 style="margin-bottom: 8px;">Data Analysis Summary</h3>
+                        <div class="summary-grid">
+                            <div class="summary-item">
+                                <span>Total Rows:</span>
+                                <span id="total-rows">-</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Columns:</span>
+                                <span id="total-columns">-</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Data Format:</span>
+                                <span id="detected-format">-</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Has Headers:</span>
+                                <span id="has-headers-detected">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Detected Columns:</label>
+                        <div id="columns-analysis"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Data Preview:</label>
+                        <div class="preview-section">
+                            <div id="data-preview"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Column Mapping -->
+            <div id="step-3" class="step-content">
+                <div class="info">
+                    Configure how each column should be imported and transformed.
+                </div>
+
+                <div id="column-mappings"></div>
+
+                <div class="form-group">
+                    <button class="btn btn-secondary btn-full" onclick="addColumnMapping()">
+                        <i class="material-icons">add</i>
+                        Add Column Mapping
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 4: Import Options -->
+            <div id="step-4" class="step-content">
+                <div class="import-options">
+                    <h3 style="margin-bottom: 12px;">Import Settings</h3>
+                    
+                    <div class="options-grid">
+                        <div>
+                            <label class="form-label">Start Row:</label>
+                            <input type="number" class="form-input" id="start-row" value="1" min="1">
+                        </div>
+                        <div>
+                            <label class="form-label">Start Column:</label>
+                            <input type="number" class="form-input" id="start-col" value="1" min="1">
+                        </div>
+                    </div>
+
+                    <div class="checkbox-group">
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkbox" id="clear-sheet" checked>
+                            Clear sheet before import
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkbox" id="include-headers" checked>
+                            Include column headers
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkbox" id="format-headers" checked>
+                            Format headers (bold, colored)
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkbox" id="auto-resize">
+                            Auto-resize columns
+                        </label>
+                    </div>
+                </div>
+
+                <div class="import-options">
+                    <h3 style="margin-bottom: 12px;">Error Handling</h3>
+                    
+                    <div class="form-group">
+                        <label class="form-label">On Data Type Error:</label>
+                        <select class="form-select" id="transform-error-handling">
+                            <option value="skip_row">Skip entire row</option>
+                            <option value="use_original">Use original value</option>
+                            <option value="use_default">Use default value</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">On Row Processing Error:</label>
+                        <select class="form-select" id="row-error-handling">
+                            <option value="skip_row">Skip row</option>
+                            <option value="continue">Continue with errors</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="import-options">
+                    <h3 style="margin-bottom: 12px;">Save as Job (Optional)</h3>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Job Name:</label>
+                        <input type="text" class="form-input" id="job-name" placeholder="My Import Job">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Description:</label>
+                        <input type="text" class="form-input" id="job-description" placeholder="Brief description of this import">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-success btn-full" onclick="startImport()" id="import-btn">
+                        <i class="material-icons">file_download</i>
+                        Start Import
+                    </button>
+                </div>
+
+                <div id="import-loading" class="loading hidden">
+                    <i class="material-icons">hourglass_empty</i>
+                    <br>Importing data...
+                </div>
+
+                <div id="import-results" class="hidden">
+                    <div class="success" id="import-success"></div>
+                    <div id="import-errors" class="error-list hidden"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="wizard-navigation">
+            <button class="btn btn-secondary" id="prev-btn" onclick="previousStep()" style="display: none;">
+                <i class="material-icons">arrow_back</i>
+                Previous
+            </button>
+            <button class="btn btn-primary" id="next-btn" onclick="nextStep()">
+                Next
+                <i class="material-icons">arrow_forward</i>
+            </button>
+        </div>
+
+        <div id="status-message"></div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        let dataSource = 'paste';
+        let dataFormat = 'auto';
+        let analysisResult = null;
+        let columnMappings = [];
+        let mappingCounter = 0;
+
+        // Step Navigation
+        function nextStep() {
+            if (currentStep < 4) {
+                if (validateCurrentStep()) {
+                    if (currentStep === 1) {
+                        analyzeData();
+                    } else if (currentStep === 2) {
+                        setupColumnMappings();
+                        currentStep++;
+                        updateWizardUI();
+                    } else {
+                        currentStep++;
+                        updateWizardUI();
+                    }
+                }
+            }
+        }
+
+        function previousStep() {
+            if (currentStep > 1) {
+                currentStep--;
+                updateWizardUI();
+            }
+        }
+
+        function updateWizardUI() {
+            // Update step indicators
+            document.querySelectorAll('.step').forEach(step => {
+                const stepNum = parseInt(step.dataset.step);
+                step.classList.remove('active', 'completed');
+                
+                if (stepNum < currentStep) {
+                    step.classList.add('completed');
+                } else if (stepNum === currentStep) {
+                    step.classList.add('active');
+                }
+            });
+
+            // Update content visibility
+            document.querySelectorAll('.step-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(`step-${currentStep}`).classList.add('active');
+
+            // Update navigation buttons
+            document.getElementById('prev-btn').style.display = currentStep > 1 ? 'inline-flex' : 'none';
+            
+            const nextBtn = document.getElementById('next-btn');
+            if (currentStep === 4) {
+                nextBtn.style.display = 'none';
+            } else {
+                nextBtn.style.display = 'inline-flex';
+                nextBtn.innerHTML = currentStep === 3 ? 
+                    'Configure Import <i class="material-icons">arrow_forward</i>' :
+                    'Next <i class="material-icons">arrow_forward</i>';
+            }
+        }
+
+        function validateCurrentStep() {
+            switch (currentStep) {
+                case 1:
+                    if (dataSource === 'paste') {
+                        const dataInput = document.getElementById('data-input').value.trim();
+                        if (!dataInput) {
+                            showMessage('Please paste your data or select a URL source.', 'error');
+                            return false;
+                        }
+                    } else if (dataSource === 'url') {
+                        const urlInput = document.getElementById('url-field').value.trim();
+                        if (!urlInput) {
+                            showMessage('Please enter a URL.', 'error');
+                            return false;
+                        }
+                        if (!isValidUrl(urlInput)) {
+                            showMessage('Please enter a valid URL.', 'error');
+                            return false;
+                        }
+                    }
+                    return true;
+                case 2:
+                    return analysisResult && analysisResult.success;
+                case 3:
+                    const enabledMappings = columnMappings.filter(m => m.include);
+                    if (enabledMappings.length === 0) {
+                        showMessage('Please enable at least one column mapping.', 'error');
+                        return false;
+                    }
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        // Data Source Selection
+        function selectSource(element) {
+            document.querySelectorAll('.source-option').forEach(opt => opt.classList.remove('selected'));
+            element.classList.add('selected');
+            dataSource = element.dataset.source;
+
+            document.getElementById('paste-input').classList.toggle('hidden', dataSource !== 'paste');
+            document.getElementById('url-input').classList.toggle('hidden', dataSource !== 'url');
+        }
+
+        function selectFormat(element) {
+            document.querySelectorAll('.format-option').forEach(opt => opt.classList.remove('selected'));
+            element.classList.add('selected');
+            dataFormat = element.dataset.format;
+
+            document.getElementById('csv-options').classList.toggle('hidden', dataFormat !== 'csv');
+        }
+
+        function loadSampleData() {
+            google.script.run
+                .withSuccessHandler((sampleData) => {
+                    document.getElementById('data-input').value = sampleData.csv;
+                    showMessage('Sample CSV data loaded. You can now proceed to analyze it.', 'info');
+                })
+                .withFailureHandler(onError)
+                .getSampleData();
+        }
+
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // Data Analysis
+        function analyzeData() {
+            const config = {
+                source: dataSource,
+                dataType: dataFormat === 'auto' ? null : dataFormat,
+                hasHeaders: document.getElementById('has-headers').checked,
+                delimiter: document.getElementById('delimiter-select').value
+            };
+
+            if (dataSource === 'paste') {
+                config.rawData = document.getElementById('data-input').value;
+            } else if (dataSource === 'url') {
+                config.url = document.getElementById('url-field').value;
+                const headersText = document.getElementById('headers-field').value.trim();
+                if (headersText) {
+                    try {
+                        config.headers = JSON.parse(headersText);
+                    } catch (e) {
+                        showMessage('Invalid JSON format in headers field.', 'error');
+                        return;
+                    }
+                }
+            }
+
+            document.getElementById('analysis-loading').classList.remove('hidden');
+
+            const analyzeFunction = dataSource === 'url' ? 'importFromUrl' : 
+                (dataFormat === 'json' || (dataFormat === 'auto' && config.rawData.trim().startsWith('['))) ? 
+                'analyzeJsonData' : 'analyzeCsvData';
+
+            const analyzeParams = dataSource === 'url' ? [config] :
+                analyzeFunction === 'analyzeJsonData' ? [config.rawData] :
+                [config.rawData, config.hasHeaders, config.delimiter];
+
+            google.script.run
+                .withSuccessHandler(onDataAnalyzed)
+                .withFailureHandler(onError)
+                [analyzeFunction](...analyzeParams);
+        }
+
+        function onDataAnalyzed(result) {
+            document.getElementById('analysis-loading').classList.add('hidden');
+
+            if (result.success) {
+                analysisResult = result;
+                renderAnalysisResults(result);
+                document.getElementById('analysis-results').classList.remove('hidden');
+                currentStep++;
+                updateWizardUI();
+            } else {
+                showMessage('Analysis failed: ' + result.error, 'error');
+            }
+        }
+
+        function renderAnalysisResults(result) {
+            // Update summary
+            document.getElementById('total-rows').textContent = result.totalRows;
+            document.getElementById('total-columns').textContent = result.columns.length;
+            document.getElementById('detected-format').textContent = result.jsonStructure ? 'JSON' : 'CSV';
+            document.getElementById('has-headers-detected').textContent = result.hasHeaders ? 'Yes' : 'No';
+
+            // Render columns analysis
+            const columnsContainer = document.getElementById('columns-analysis');
+            columnsContainer.innerHTML = result.columns.map(col => `
+                <div style="background: white; border: 1px solid #e8eaed; border-radius: 6px; padding: 8px; margin-bottom: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <strong>${col.name}</strong>
+                        <span class="data-type-indicator type-${col.dataType}">${col.dataType}</span>
+                    </div>
+                    <div style="font-size: 11px; color: #5f6368;">
+                        ${col.uniqueValues} unique values • ${col.nullable ? 'Nullable' : 'Required'}
+                    </div>
+                    ${col.sampleValues.length > 0 ? `
+                        <div class="sample-data">
+                            Samples: ${col.sampleValues.slice(0, 3).join(', ')}
+                        </div>
+                    ` : ''}
+                    ${col.errors.length > 0 ? `
+                        <div class="error-list">
+                            Issues: ${col.errors.join(', ')}
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            // Render preview
+            renderDataPreview(result.sampleData);
+        }
+
+        function renderDataPreview(sampleData) {
+            const previewContainer = document.getElementById('data-preview');
+            
+            if (sampleData.length === 0) {
+                previewContainer.innerHTML = '<p style="color: #5f6368;">No preview data available.</p>';
+                return;
+            }
+
+            let html = '<table class="preview-table">';
+            
+            // Header row
+            if (sampleData.length > 0) {
+                html += '<tr>';
+                sampleData[0].forEach(cell => {
+                    html += `<th>${cell}</th>`;
+                });
+                html += '</tr>';
+            }
+
+            // Data rows (limit to 5)
+            sampleData.slice(1, 6).forEach(row => {
+                html += '<tr>';
+                row.forEach(cell => {
+                    html += `<td>${cell}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</table>';
+            previewContainer.innerHTML = html;
+        }
+
+        // Column Mapping
+        function setupColumnMappings() {
+            if (!analysisResult) return;
+
+            columnMappings = analysisResult.columns.map(col => ({
+                id: ++mappingCounter,
+                sourceIndex: col.index,
+                sourceName: col.name,
+                targetName: col.name,
+                dataType: col.dataType,
+                include: true,
+                required: false,
+                defaultValue: '',
+                // Transformation options
+                trim: col.dataType === 'text',
+                toLowerCase: false,
+                toUpperCase: false,
+                removeSpaces: false,
+                replacePattern: '',
+                replaceWith: '',
+                dateFormat: col.suggested?.format || 'yyyy-MM-dd'
+            }));
+
+            renderColumnMappings();
+        }
+
+        function renderColumnMappings() {
+            const container = document.getElementById('column-mappings');
+            container.innerHTML = columnMappings.map(mapping => createMappingHTML(mapping)).join('');
+        }
+
+        function createMappingHTML(mapping) {
+            const sourceCol = analysisResult.columns.find(c => c.index === mapping.sourceIndex);
+            
+            return `
+                <div class="column-mapping">
+                    <div class="mapping-header">
+                        <div class="mapping-title">${mapping.sourceName}</div>
+                        <label class="checkbox-item">
+                            <input type="checkbox" class="checkbox" ${mapping.include ? 'checked' : ''} 
+                                   onchange="updateMappingInclude(${mapping.id}, this.checked)">
+                            Include
+                        </label>
+                    </div>
+                    
+                    <div class="mapping-controls">
+                        <div>
+                            <label class="form-label">Target Name:</label>
+                            <input type="text" class="form-input" value="${mapping.targetName}" 
+                                   onchange="updateMappingTarget(${mapping.id}, this.value)">
+                        </div>
+                        <div>
+                            <label class="form-label">Data Type:</label>
+                            <select class="form-select" onchange="updateMappingType(${mapping.id}, this.value)">
+                                <option value="text" ${mapping.dataType === 'text' ? 'selected' : ''}>Text</option>
+                                <option value="number" ${mapping.dataType === 'number' ? 'selected' : ''}>Number</option>
+                                <option value="integer" ${mapping.dataType === 'integer' ? 'selected' : ''}>Integer</option>
+                                <option value="date" ${mapping.dataType === 'date' ? 'selected' : ''}>Date</option>
+                                <option value="boolean" ${mapping.dataType === 'boolean' ? 'selected' : ''}>Boolean</option>
+                                <option value="email" ${mapping.dataType === 'email' ? 'selected' : ''}>Email</option>
+                                <option value="url" ${mapping.dataType === 'url' ? 'selected' : ''}>URL</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
+                        <label class="checkbox-item">
+                            <input type="checkbox" ${mapping.required ? 'checked' : ''} 
+                                   onchange="updateMappingRequired(${mapping.id}, this.checked)">
+                            Required field
+                        </label>
+                        <div>
+                            <input type="text" class="form-input" placeholder="Default value" value="${mapping.defaultValue}"
+                                   onchange="updateMappingDefault(${mapping.id}, this.value)">
+                        </div>
+                    </div>
+
+                    ${mapping.dataType === 'text' ? `
+                        <div style="margin-top: 8px; font-size: 11px;">
+                            <label class="checkbox-item">
+                                <input type="checkbox" ${mapping.trim ? 'checked' : ''} 
+                                       onchange="updateMappingOption(${mapping.id}, 'trim', this.checked)">
+                                Trim whitespace
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" ${mapping.toLowerCase ? 'checked' : ''} 
+                                       onchange="updateMappingOption(${mapping.id}, 'toLowerCase', this.checked)">
+                                Convert to lowercase
+                            </label>
+                        </div>
+                    ` : ''}
+
+                    ${sourceCol && sourceCol.errors.length > 0 ? `
+                        <div class="error-list">
+                            <strong>Detected Issues:</strong>
+                            <ul>
+                                ${sourceCol.errors.map(error => `<li>${error}</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function updateMappingInclude(id, include) {
+            const mapping = columnMappings.find(m => m.id === id);
+            if (mapping) mapping.include = include;
+        }
+
+        function updateMappingTarget(id, target) {
+            const mapping = columnMappings.find(m => m.id === id);
+            if (mapping) mapping.targetName = target;
+        }
+
+        function updateMappingType(id, type) {
+            const mapping = columnMappings.find(m => m.id === id);
+            if (mapping) {
+                mapping.dataType = type;
+                renderColumnMappings(); // Re-render to show type-specific options
+            }
+        }
+
+        function updateMappingRequired(id, required) {
+            const mapping = columnMappings.find(m => m.id === id);
+            if (mapping) mapping.required = required;
+        }
+
+        function updateMappingDefault(id, defaultValue) {
+            const mapping = columnMappings.find(m => m.id === id);
+            if (mapping) mapping.defaultValue = defaultValue;
+        }
+
+        function updateMappingOption(id, option, value) {
+            const mapping = columnMappings.find(m => m.id === id);
+            if (mapping) mapping[option] = value;
+        }
+
+        function addColumnMapping() {
+            // Add a new custom mapping
+            const newMapping = {
+                id: ++mappingCounter,
+                sourceIndex: -1,
+                sourceName: 'Custom Column',
+                targetName: 'Custom Column',
+                dataType: 'text',
+                include: true,
+                required: false,
+                defaultValue: '',
+                trim: true,
+                toLowerCase: false,
+                toUpperCase: false
+            };
+            
+            columnMappings.push(newMapping);
+            renderColumnMappings();
+        }
+
+        // Import Process
+        function startImport() {
+            const config = {
+                source: dataSource,
+                dataType: dataFormat === 'auto' ? (analysisResult.jsonStructure ? 'json' : 'csv') : dataFormat,
+                hasHeaders: analysisResult.hasHeaders,
+                delimiter: document.getElementById('delimiter-select').value,
+                columnMappings: columnMappings.filter(m => m.include),
+                errorHandling: {
+                    onTransformError: document.getElementById('transform-error-handling').value,
+                    onRowError: document.getElementById('row-error-handling').value
+                },
+                startRow: parseInt(document.getElementById('start-row').value) || 1,
+                startCol: parseInt(document.getElementById('start-col').value) || 1,
+                clearSheet: document.getElementById('clear-sheet').checked,
+                includeHeaders: document.getElementById('include-headers').checked,
+                formatHeaders: document.getElementById('format-headers').checked,
+                autoResize: document.getElementById('auto-resize').checked
+            };
+
+            if (dataSource === 'paste') {
+                config.rawData = document.getElementById('data-input').value;
+            } else if (dataSource === 'url') {
+                config.url = document.getElementById('url-field').value;
+                const headersText = document.getElementById('headers-field').value.trim();
+                if (headersText) {
+                    try {
+                        config.headers = JSON.parse(headersText);
+                    } catch (e) {
+                        showMessage('Invalid JSON format in headers field.', 'error');
+                        return;
+                    }
+                }
+            }
+
+            // Save as job if name provided
+            const jobName = document.getElementById('job-name').value.trim();
+            if (jobName) {
+                config.name = jobName;
+                config.description = document.getElementById('job-description').value.trim();
+            }
+
+            document.getElementById('import-loading').classList.remove('hidden');
+            document.getElementById('import-btn').disabled = true;
+
+            google.script.run
+                .withSuccessHandler(onImportComplete)
+                .withFailureHandler(onError)
+                .processAndImportData(config);
+        }
+
+        function onImportComplete(result) {
+            document.getElementById('import-loading').classList.add('hidden');
+            document.getElementById('import-btn').disabled = false;
+
+            if (result.success) {
+                document.getElementById('import-success').textContent = 
+                    `Import completed! ${result.rowsImported} rows imported to ${result.sheetName}.`;
+                document.getElementById('import-results').classList.remove('hidden');
+                
+                if (result.errors && result.errors.length > 0) {
+                    const errorHtml = `
+                        <strong>Warnings (${result.errors.length}):</strong>
+                        <ul>
+                            ${result.errors.slice(0, 10).map(error => `<li>Row ${error.row}: ${error.errors.join(', ')}</li>`).join('')}
+                            ${result.errors.length > 10 ? `<li>... and ${result.errors.length - 10} more</li>` : ''}
+                        </ul>
+                    `;
+                    document.getElementById('import-errors').innerHTML = errorHtml;
+                    document.getElementById('import-errors').classList.remove('hidden');
+                }
+            } else {
+                showMessage('Import failed: ' + result.error, 'error');
+            }
+        }
+
+        // Utility Functions
+        function showMessage(message, type) {
+            const statusDiv = document.getElementById('status-message');
+            statusDiv.innerHTML = `<div class="${type}">${message}</div>`;
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        function onError(error) {
+            console.error('Error:', error);
+            showMessage('An error occurred: ' + error.toString(), 'error');
+            
+            // Hide any loading indicators
+            document.querySelectorAll('.loading').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.btn').forEach(btn => btn.disabled = false);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            updateWizardUI();
+        });
+    </script>
+</body>
+</html>
